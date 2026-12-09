@@ -45,6 +45,20 @@ static BiquadStage makeHighPass(double sampleRate, double cutoffHz, double q) {
     return s;
 }
 
+static BiquadStage makeLowPass(double sampleRate, double cutoffHz, double q) {
+    const double w = 2.0 * M_PI * cutoffHz / sampleRate;
+    const double alpha = sin(w) / (2.0 * q);
+    const double cosW = cos(w);
+    const double a0 = 1.0 + alpha;
+    BiquadStage s{};
+    s.b0 = (1.0 - cosW) * 0.5 / a0;
+    s.b1 = (1.0 - cosW) / a0;
+    s.b2 = (1.0 - cosW) * 0.5 / a0;
+    s.a1 = -2.0 * cosW / a0;
+    s.a2 = (1.0 - alpha) / a0;
+    return s;
+}
+
 } // namespace
 
 extern "C" JNIEXPORT jlong JNICALL
@@ -201,6 +215,24 @@ Java_com_shilapi_xcertplay_media_StarlightNativeAudio_nativeCreateVoiceFilter(
     for (int ch = 0; ch < channels; ++ch) {
         f->stages[ch][0] = makeHighPass(sampleRate, cutoffHz, q[0]);
         f->stages[ch][1] = makeHighPass(sampleRate, cutoffHz, q[1]);
+    }
+    return reinterpret_cast<jlong>(f);
+}
+
+extern "C" JNIEXPORT jlong JNICALL
+Java_com_shilapi_xcertplay_media_StarlightNativeAudio_nativeCreateBandpassFilter(
+        JNIEnv *env, jclass clazz, jint sampleRate, jint channels, jdouble lowCutHz, jdouble highCutHz) {
+    (void) env;
+    (void) clazz;
+    if (sampleRate <= 0 || channels <= 0 || channels > 2) return 0;
+    if (lowCutHz <= 0.0 || highCutHz >= sampleRate * 0.49 || lowCutHz >= highCutHz) return 0;
+    auto *f = static_cast<VoiceFilterHandle *>(calloc(1, sizeof(VoiceFilterHandle)));
+    if (!f) return 0;
+    f->channels = channels;
+    constexpr double kButterworth2Q = 0.7071067811865476;
+    for (int ch = 0; ch < channels; ++ch) {
+        f->stages[ch][0] = makeHighPass(sampleRate, lowCutHz, kButterworth2Q);
+        f->stages[ch][1] = makeLowPass(sampleRate, highCutHz, kButterworth2Q);
     }
     return reinterpret_cast<jlong>(f);
 }

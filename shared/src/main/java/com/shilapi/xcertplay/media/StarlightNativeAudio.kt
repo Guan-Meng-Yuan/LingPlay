@@ -37,6 +37,7 @@ internal object StarlightNativeAudio {
     @JvmStatic external fun nativeCloseCapture(handle: Long)
 
     @JvmStatic external fun nativeCreateVoiceFilter(sampleRate: Int, channels: Int, cutoffHz: Double): Long
+    @JvmStatic external fun nativeCreateBandpassFilter(sampleRate: Int, channels: Int, lowCutHz: Double, highCutHz: Double): Long
     @JvmStatic external fun nativeProcessVoiceFilter(handle: Long, pcm: ByteArray, offset: Int, length: Int)
     @JvmStatic external fun nativeDestroyVoiceFilter(handle: Long)
 }

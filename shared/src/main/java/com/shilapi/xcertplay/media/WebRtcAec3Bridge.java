@@ -17,6 +17,7 @@ final class WebRtcAec3Bridge {
     private long factoryPtr;
     private long echoPtr;
     private long renderBufPtr;
+    private long captureAnalyzeBufPtr;
     private long captureBufPtr;
 
     private WebRtcAec3Bridge(
@@ -27,6 +28,7 @@ final class WebRtcAec3Bridge {
             long factoryPtr,
             long echoPtr,
             long renderBufPtr,
+            long captureAnalyzeBufPtr,
             long captureBufPtr
     ) {
         this.sampleRate = sampleRate;
@@ -36,6 +38,7 @@ final class WebRtcAec3Bridge {
         this.factoryPtr = factoryPtr;
         this.echoPtr = echoPtr;
         this.renderBufPtr = renderBufPtr;
+        this.captureAnalyzeBufPtr = captureAnalyzeBufPtr;
         this.captureBufPtr = captureBufPtr;
     }
 
@@ -68,6 +71,7 @@ final class WebRtcAec3Bridge {
         long factory = 0L;
         long echo = 0L;
         long render = 0L;
+        long captureAnalyze = 0L;
         long capture = 0L;
         try {
             config = jni.configCreateDefault();
@@ -82,13 +86,14 @@ final class WebRtcAec3Bridge {
             factory = jni.factoryCreateWithConfig(config);
             echo = jni.echoControlCreate(factory, env, sampleRate, 1, 1);
             render = jni.audioBufferCreate(sampleRate, 1);
+            captureAnalyze = jni.audioBufferCreate(sampleRate, 1);
             capture = jni.audioBufferCreate(sampleRate, 1);
-            if (env == 0L || factory == 0L || echo == 0L || render == 0L || capture == 0L) {
+            if (env == 0L || factory == 0L || echo == 0L || render == 0L || captureAnalyze == 0L || capture == 0L) {
                 throw new IllegalStateException("AEC3 native handle creation returned 0");
             }
-            return new WebRtcAec3Bridge(sampleRate, sampleRate / 100, config, env, factory, echo, render, capture);
+            return new WebRtcAec3Bridge(sampleRate, sampleRate / 100, config, env, factory, echo, render, captureAnalyze, capture);
         } catch (Throwable error) {
-            destroyAll(config, env, factory, echo, render, capture);
+            destroyAll(config, env, factory, echo, render, captureAnalyze, capture);
             return null;
         }
     }
@@ -109,8 +114,14 @@ final class WebRtcAec3Bridge {
         jni.audioBufferWriteChannel(renderBufPtr, 0, renderIn);
         jni.echoControlAnalyzeRender(echoPtr, renderBufPtr);
 
+        // libwebrtc_aec3_jni calls AudioBuffer::SplitIntoFrequencyBands() inside BOTH
+        // echoControlAnalyzeCapture and echoControlProcessCapture. Reusing the same AudioBuffer
+        // at 32/48 kHz advances its stateful QMF splitting filter twice per 10 ms frame, causing
+        // 100 Hz crackling on near-end speech. Use a dedicated buffer for AnalyzeCapture.
+        jni.audioBufferWriteChannel(captureAnalyzeBufPtr, 0, captureInOut);
+        jni.echoControlAnalyzeCapture(echoPtr, captureAnalyzeBufPtr);
+
         jni.audioBufferWriteChannel(captureBufPtr, 0, captureInOut);
-        jni.echoControlAnalyzeCapture(echoPtr, captureBufPtr);
         jni.echoControlProcessCapture(echoPtr, captureBufPtr, false);
 
         float[] out = jni.audioBufferReadChannel(captureBufPtr, 0);
@@ -135,19 +146,22 @@ final class WebRtcAec3Bridge {
         long f = factoryPtr;
         long ec = echoPtr;
         long r = renderBufPtr;
+        long capAnalyze = captureAnalyzeBufPtr;
         long cap = captureBufPtr;
         configPtr = 0L;
         envPtr = 0L;
         factoryPtr = 0L;
         echoPtr = 0L;
         renderBufPtr = 0L;
+        captureAnalyzeBufPtr = 0L;
         captureBufPtr = 0L;
-        destroyAll(c, e, f, ec, r, cap);
+        destroyAll(c, e, f, ec, r, capAnalyze, cap);
     }
 
-    private static void destroyAll(long config, long env, long factory, long echo, long render, long capture) {
+    private static void destroyAll(long config, long env, long factory, long echo, long render, long captureAnalyze, long capture) {
         Jni jni = Jni.INSTANCE;
         if (capture != 0L) try { jni.audioBufferDestroy(capture); } catch (Throwable ignored) {}
+        if (captureAnalyze != 0L) try { jni.audioBufferDestroy(captureAnalyze); } catch (Throwable ignored) {}
         if (render != 0L) try { jni.audioBufferDestroy(render); } catch (Throwable ignored) {}
         if (echo != 0L) try { jni.echoControlDestroy(echo); } catch (Throwable ignored) {}
         if (factory != 0L) try { jni.factoryDestroy(factory); } catch (Throwable ignored) {}

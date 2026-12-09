@@ -3,8 +3,6 @@ package com.shilapi.xcertplay
 import android.content.Context
 import com.shilapi.xcertplay.airplay.CarPlaySize
 import com.shilapi.xcertplay.host.R
-import com.shilapi.xcertplay.hud.BydClusterNaviMode
-import com.shilapi.xcertplay.transport.EvChargingConnectors
 
 internal fun CarPlaySize.localizedLabel(context: Context): String = context.getString(when (this) {
     CarPlaySize.LARGE -> R.string.option_size_large

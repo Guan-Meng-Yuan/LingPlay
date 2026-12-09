@@ -82,7 +82,6 @@ internal class CarPlayNightModeController(
         private set
     private var mode = CarPlayNightMode.SYSTEM
     private var systemNight = initialNight
-    private var threshold = AmbientLightThreshold()
     private var delaySeconds = 2
     private var schedule = CarPlayNightSchedule()
     private var resumed = false
@@ -106,14 +105,12 @@ internal class CarPlayNightModeController(
     fun configure(
         mode: CarPlayNightMode,
         systemNight: Boolean,
-        threshold: AmbientLightThreshold = AmbientLightThreshold(),
         delaySeconds: Int = 2,
         schedule: CarPlayNightSchedule = CarPlayNightSchedule(),
     ) {
         stopListening()
         this.mode = mode
         this.systemNight = systemNight
-        this.threshold = threshold
         this.delaySeconds = delaySeconds.coerceIn(0, 60)
         this.schedule = schedule
         applyMode()
@@ -167,8 +164,8 @@ internal class CarPlayNightModeController(
         if (!resumed || !listening || mode != CarPlayNightMode.AMBIENT) return
         val target = when {
             !lux.isFinite() || lux < 0f -> null
-            !night && lux < threshold.lux.toFloat() -> true
-            night && lux >= threshold.lux.toFloat() -> false
+            !night && lux < 50f -> true
+            night && lux >= 50f -> false
             else -> null
         }
         if (target == pending) return

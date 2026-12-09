@@ -38,8 +38,8 @@ internal class MicrophoneUplink(
             WebRtcEchoCanceller.create(
                 frameSamples = frame,
                 sampleRate = rate,
-                defaultDelayBlocks = 10,
-                audioBufferDelayMs = 40,
+                defaultDelayBlocks = 6,
+                audioBufferDelayMs = 24,
             ) ?: SpeexEchoCanceller.create(
                 frame,
                 rate,
@@ -412,6 +412,20 @@ internal class MicrophoneUplink(
         } else {
             null
         }
+        // Starlight mic HAL captures at 16 kHz and resamples to 32 kHz; band-limit uplink to 85..7400 Hz
+        // after AEC3 to strip cabin rumble and high-band resampling hiss.
+        val uplinkBandpass = if (config.audioType == TELEPHONY && StarlightCarAudio.isStarlight() && StarlightNativeAudio.available) {
+            runCatching {
+                StarlightNativeAudio.nativeCreateBandpassFilter(
+                    config.sampleRate,
+                    config.channels,
+                    85.0,
+                    minOf(7400.0, config.sampleRate * 0.45),
+                )
+            }.getOrDefault(0L)
+        } else {
+            0L
+        }
         var filled = 0
         var noAudioRestarts = 0
         var lastAudioNs = System.nanoTime()
@@ -509,6 +523,9 @@ internal class MicrophoneUplink(
                             }
                             if (processed) {
                                 nlpGate?.process(frame, reference)
+                                if (uplinkBandpass != 0L) {
+                                    StarlightNativeAudio.nativeProcessVoiceFilter(uplinkBandpass, frame, 0, frame.size)
+                                }
                                 echoDiag?.record(reference, inRms, echoDiag.pcm16Rms(frame))
                             } else {
                                 restorePlatformEchoCancellation()
@@ -528,6 +545,7 @@ internal class MicrophoneUplink(
                 stats.failure(MicrophoneFailureStage.CAPTURE, error)
             }
         } finally {
+            if (uplinkBandpass != 0L) runCatching { StarlightNativeAudio.nativeDestroyVoiceFilter(uplinkBandpass) }
             stats.flush(ended = true, routeType = routeInfo, silence = silence)
             running.set(false)
             release()
@@ -969,12 +987,17 @@ internal class CaptureClock(private val sampleRate: Int) {
         lastReadSamples = samples
         val now = System.nanoTime()
         val stamped = runCatching { recorder.timestamp(timestamp) }.getOrDefault(false)
-        lastStamped = stamped && timestamp.nanoTime > 0
-        lastReadEndNs = if (lastStamped) {
+        val candidateNs = if (stamped && timestamp.nanoTime > 0) {
             timestamp.nanoTime + (samplesRead - timestamp.framePosition) * 1_000_000_000L / sampleRate
         } else {
-            now - FALLBACK_LATENCY_NS
+            Long.MIN_VALUE
         }
+        val fallbackNs = now - FALLBACK_LATENCY_NS
+        // Guard against AAudio/HAL timestamp jumps after xruns (which otherwise push EchoReference
+        // outside its ring buffer and silence the reference to -90 dBFS).
+        val validStamp = candidateNs != Long.MIN_VALUE && kotlin.math.abs(candidateNs - fallbackNs) <= MAX_STAMP_DRIFT_NS
+        lastStamped = validStamp
+        lastReadEndNs = if (validStamp) candidateNs else fallbackNs
     }
 
     /** The capture time of the end of the first [samplesIntoRead] samples of the latest read. */
@@ -983,6 +1006,7 @@ internal class CaptureClock(private val sampleRate: Int) {
 
     private companion object {
         const val FALLBACK_LATENCY_NS = 20_000_000L
+        const val MAX_STAMP_DRIFT_NS = 150_000_000L
     }
 }
 

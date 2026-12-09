@@ -4,6 +4,7 @@ import android.content.Context
 import com.shilapi.xcertplay.adb.AdbKeys
 import com.shilapi.xcertplay.adb.LocalAdb
 import com.shilapi.xcertplay.transport.StarlightRootTools
+import java.util.Calendar
 
 /**
  * Keeps network ADB on port 5557 across a head-unit restart and leaves the USB OTG port in host
@@ -35,8 +36,34 @@ object HeadUnitAdbOnBoot {
             .invoke(null, "sys.wifiadb.enable", "") as? String == "true"
     }.getOrDefault(false)
 
-    /** One-tap enable/disable wireless ADB on port 5557 via Starlight eng root (no engmode password needed). */
-    fun setWifiAdb(enabled: Boolean): Boolean {
+    /**
+     * Starlight engineering mode daily password:
+     * `F510C` + `(century + month)` + `(twoDigitYear + day)`.
+     * Example: 2026-12-09 -> 20+12=32, 26+9=35 -> `F510C3235`.
+     */
+    fun todayEngModePassword(calendar: Calendar = Calendar.getInstance()): String {
+        val year = calendar.get(Calendar.YEAR)
+        val month = calendar.get(Calendar.MONTH) + 1
+        val day = calendar.get(Calendar.DAY_OF_MONTH)
+        val part1 = (year / 100) + month
+        val part2 = (year % 100) + day
+        return "F510C$part1$part2"
+    }
+
+    /** Jumps directly to SGMWEngMode's AdbActivity via local ADB (bypassing the password prompt). */
+    fun openEngModeAdbPage(context: Context): Boolean {
+        val cmd = "am start -n com.desaysv.sgmwengmode/.ui.AdbActivity"
+        if (StarlightRootTools.execRoot(cmd, timeoutMs = 4_000L) != null) return true
+        return runCatching {
+            LocalAdb(AdbKeys.load(context.applicationContext)).use { adb ->
+                if (adb.connect(mayAsk = false) != LocalAdb.Access.READY) return@use false
+                adb.shell(cmd, 5_000) != null
+            }
+        }.getOrDefault(false)
+    }
+
+    /** One-tap enable/disable wireless ADB on port 5557 (falls back to LocalAdb when su is shell-only). */
+    fun setWifiAdb(context: Context, enabled: Boolean): Boolean {
         val cmd = if (enabled) {
             "settings put global adb_enabled 1 && " +
                 "setprop persist.sv.adb_debug 0 && " +
@@ -47,7 +74,14 @@ object HeadUnitAdbOnBoot {
         } else {
             "setprop persist.sys.wifiadb.enable false && setprop sys.wifiadb.enable false"
         }
-        return StarlightRootTools.execRoot(cmd, timeoutMs = 8_000L) != null
+        if (StarlightRootTools.execRoot(cmd, timeoutMs = 8_000L) != null) return true
+        return runCatching {
+            LocalAdb(AdbKeys.load(context.applicationContext)).use { adb ->
+                if (adb.connect(mayAsk = false) != LocalAdb.Access.READY) return@use false
+                adb.shell(cmd, 8_000)
+                true
+            }
+        }.getOrDefault(false)
     }
 
     internal fun commands(wifiAlreadyEnabled: Boolean): List<String> = buildList {
@@ -62,7 +96,7 @@ object HeadUnitAdbOnBoot {
     /** Writes the switches via eng root first (works even when ADB is currently off), falling back to local ADB. */
     fun apply(context: Context): LocalAdb.Access {
         if (!enabled(context)) return LocalAdb.Access.UNREACHABLE
-        if (setWifiAdb(true)) return LocalAdb.Access.READY
+        if (setWifiAdb(context, true)) return LocalAdb.Access.READY
         return LocalAdb(AdbKeys.load(context.applicationContext)).use { adb ->
             if (adb.connect(mayAsk = false) != LocalAdb.Access.READY) return@use LocalAdb.Access.UNREACHABLE
             val wifi = adb.shell("getprop sys.wifiadb.enable")?.trim() == "true"

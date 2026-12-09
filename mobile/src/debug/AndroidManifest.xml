@@ -1,6 +1,5 @@
 <manifest xmlns:android="http://schemas.android.com/apk/res/android" xmlns:tools="http://schemas.android.com/tools">
-    <uses-permission android:name="android.permission.BYDAUTO_INSTRUMENT_COMMON" />
-    <!-- Starlight "跟随大灯": POSITION_LIGHTS needs privileged CAR_EXTERIOR_LIGHTS; this
+    <!-- Starlight "跟随大灯": LOW_BEAM_LIGHTS needs privileged CAR_EXTERIOR_LIGHTS; this
          firmware's registerListener also checks normal CAR_INFO. System day/night needs
          MODIFY_DAY_NIGHT_MODE. Install as priv-app. -->
     <uses-permission android:name="android.car.permission.CAR_INFO" />
@@ -14,8 +13,5 @@
          the priv-app grant iPhone access without keeping wireless ADB on. -->
     <uses-permission android:name="android.permission.MANAGE_USB"
         tools:ignore="ProtectedPermissions" />
-<queries><package android:name="com.byd.clusterdebug" /></queries>
-    <application android:label="LingPlay" tools:replace="android:label">
-    <receiver android:name="com.shilapi.xcertplay.hud.StarterBridgeReceiver" android:exported="true" android:permission="android.permission.DUMP" />
-    <activity android:name="com.shilapi.xcertplay.hud.StandaloneHudDemoActivity" android:exported="true" android:permission="android.permission.DUMP" />
-    </application></manifest>
+    <application android:label="LingPlay" tools:replace="android:label" />
+</manifest>
