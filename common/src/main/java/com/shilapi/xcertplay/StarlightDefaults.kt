@@ -47,7 +47,7 @@ internal object StarlightDefaults {
         DiPlayPreferences.saveDefaultConnectionMode(app, DefaultConnectionMode.USB)
         DiPlayPreferences.saveConnectOnPhoneBluetooth(app, false)
         AirPlayPersistence.saveFps(app, 60)
-        AirPlayPersistence.saveHideTopBar(app, false)
+        AirPlayPersistence.saveHideTopBar(app, true)
         AirPlayPersistence.saveHideBottomBar(app, false)
         // Separately from v1 seed: channel 0 left guidance on usage routing and the wheel on MUSIC.
         ensureNavigationAudioChannel(app)
