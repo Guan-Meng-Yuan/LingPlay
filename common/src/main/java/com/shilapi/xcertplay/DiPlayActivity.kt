@@ -77,11 +77,21 @@ class DiPlayActivity : ComponentActivity() {
         render()
     }
 
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        setIntent(intent)
+        render()
+    }
+
     private fun maybeAutoConnect() {
         if (autoConnectTriggered || setupError != null) return
+        // User explicitly tapped the CarPlay car button / Back to return to LingPlay home.
+        if (intent?.hasExtra("page") == true) {
+            autoConnectTriggered = true
+            return
+        }
         if (CarPlayBackgroundSession.hasSession()) {
             autoConnectTriggered = true
-            openCarPlay()
             return
         }
         if (DiPlayPreferences.autoConnect(this)) {

@@ -203,10 +203,10 @@ open class CarPlayHostActivity : ComponentActivity() {
         remoteMfiServer = remoteMfiServer.trim().takeIf { it.isNotEmpty() },
         remoteMfiToken = remoteMfiToken.takeIf { it.isNotEmpty() },
         identification = Iap2IdentificationConfig(
-            name = "DiPlay",
+            name = "LingPlay",
             modelIdentifier = normalizedModel(),
             manufacturer = normalizedManufacturer(),
-            serialNumber = "DIPLAY-" + DiPlayBootstrap.deviceId(airPlayIdentity).replace(":", ""),
+            serialNumber = "LINGPLAY-" + DiPlayBootstrap.deviceId(airPlayIdentity).replace(":", ""),
             firmwareVersion = "0.1.0",
             hardwareVersion = "1.0",
             carPlayUsbInterfaceNumber = 3,
@@ -214,8 +214,8 @@ open class CarPlayHostActivity : ComponentActivity() {
             vehicleStatusEnabled = false,
             vehicleSpeedEnabled = false,
         ),
-        label = "DiPlay",
-        hostName = "diplay-" + DiPlayBootstrap.deviceId(airPlayIdentity).replace(":", "").lowercase(),
+        label = "LingPlay",
+        hostName = "lingplay-" + DiPlayBootstrap.deviceId(airPlayIdentity).replace(":", "").lowercase(),
         hostMac = DiPlayBootstrap.deviceId(airPlayIdentity).split(":").map { it.toInt(16).toByte() }.toByteArray(),
         transport = CarPlayTransport.WIRED,
         locationReportingEnabled = locationReportingEnabled,
@@ -4121,7 +4121,7 @@ open class CarPlayHostActivity : ComponentActivity() {
         // iOS 27 betas often ignore runtime setNightMode unless /info already states light/dark.
         val nightForIphone = carPlayNightForIphone()
         return AirPlayConfig(
-            deviceName = "DiPlay",
+            deviceName = "LingPlay",
             deviceId = DiPlayBootstrap.deviceId(airPlayIdentity),
             btMac = runCatching {
                 getSystemService(android.bluetooth.BluetoothManager::class.java)?.adapter?.address
