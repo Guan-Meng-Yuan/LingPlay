@@ -1,67 +1,60 @@
-# DiPlay
+# LingPlay · 五菱星光专版 CarPlay
 
-[English](README.md) · [简体中文](README.zh-CN.md) · [繁體中文](README.zh-TW.md) · [日本語](README.ja.md)
+专为 **五菱星光（Ling OS / `spm8666p2_64_car` / Android 9 / MT8666）** 深度定制的有线 CarPlay 车机端应用，永久裁剪无关车型（BYD / Geely / 仪表投屏等）代码，只保留五菱星光日常驾驶最稳、最好用的核心能力。
 
-**CarPlay for compatible BYD Android head units.** Wired and wireless, with the familiar DiAuto interface. Independent app: `com.shihab.diplay`.
+![LingPlay 五菱星光主页](docs/images/starlight-lingplay-home.png)
 
-> **BYD support scope:** These projects focus on BYD cars. They may work on other brands, but other brands are unsupported and there are no plans to add support or fix brand-specific incompatibilities.
+## 功能清单
 
-[Download & website](https://shihabal3amri.github.io/DiPlay/) · [Release](https://github.com/shihabal3amri/DiPlay/releases/tag/v0.2.22) · [Report a problem](https://github.com/shihabal3amri/DiPlay/issues/new/choose)
+### 1. 有线 USB CarPlay（任意 iPhone 即插即用）
+- **通用免弹窗授权**：以系统特权应用（`priv-app` + `MANAGE_USB`）运行，插入**任意一台 iPhone** 均在后台自动静默授予 USB 权限并拉起 CarPlay，无需每次手动点确认框。
+- **开机自启与自动连接**：支持车机启动自动拉起，插线即连；CarPlay 中点击车标可随时返回 LingPlay 主页，后台保持连接不断开。
+- **设备识别名统一为 `LingPlay`**：iPhone 端 CarPlay 授权弹窗与车载列表均显示为 `LingPlay`。
 
-![DiPlay home](site/assets/home.png)
+### 2. 通话音质与回声消除（C++ Native + WebRTC AEC3）
+- **C++ AAudio 低延迟采集**：原生 NDK（`libstarlight_audio.so`）通过 AAudio 直接采集通话麦克风，并带时间戳漂移保护，避免 `EchoReference` 失步。
+- **WebRTC AEC3 回声消除**：针对五菱星光实测 200–220 ms 声学回声链路做 180 ms 参考音对齐、24 ms 初始延迟预设，并修复 32 kHz 下 QMF 双分频导致的说话呲啦声，实测回声衰减（ERLE）达 20 dB，通话清晰无回声、无杂音。
+- **上下行频段优化**：上行 C++ 85–7400 Hz 带通滤波滤除车厢低频轰鸣与重采样高频底噪；下行 200 Hz 高通人声滤波消除车机扬声器发闷感。
+- **Siri 独立声道**：Siri 回复走 `STREAM_MUSIC`（不走失真的 `vr` 通道），语音识别上行走 `VOICE_RECOGNITION`。
 
-## 0.2.22 — public preview
+### 3. 导航播报、方向盘控制与 GPS 转发
+- **24 kHz 高清导航播报**：禁用低码率 8/16 kHz，音乐与导航同时播放时播报清晰不发糊。
+- **方向盘音量智能联动**：导航播报期间自动将方向盘音量键切到车机导航通道（`STREAM_NAVIGATION = 11`），播报结束自动还原媒体音量；支持方向盘按键接听/挂断与播放/暂停。
+- **车机 GPS 转发给 iPhone**：通过 iAP2 定位协议将车机高精度 GPS 实时转发给手机导航。
 
-Install on the **car**, not the iPhone. No jailbreak, dongle, Mac, account or authentication server is required for use. Core CarPlay does not require ADB; optional dashboard, battery, wheel-speed and parked-video features do. Your head unit must permit APK installation. The APK supports Android 7.0+ (API 24); on Android 7.0–8.1, wired CarPlay is confirmed on one car and wireless is not yet confirmed on a vehicle. Wireless supports Wi-Fi Direct, the car’s existing hotspot or Existing Wi-Fi / Same LAN. Android 7.0–9 Wi-Fi Direct uses a firmware-dependent legacy path with generated group credentials and unverified requested frequency; see [Android 9 Wi-Fi Direct](docs/ANDROID9_WIFI_DIRECT.md). Android 10+ verifies its negotiated group frequency.
+### 4. 跟随大灯自动日夜切换
+- **VHAL 近光灯精准判断**：监听五菱星光 VHAL `LOW_BEAM_LIGHTS (0x21705084)` 并结合灯光拨杆状态 `HEAD_LIGHT_SWITCH_STATE (0x21405174)`，仅在近光或自动大灯点亮近光时切夜间模式——**忽略示廓灯与关灯打闪（超车闪灯）**。
+- **三端同步切换**：开/关大灯时，**LingPlay 主页界面、CarPlay 画面、车机系统主题**同步实时切换白天/黑夜。
 
-- Wired USB and wireless CarPlay with local authentication.
-- BYD HUD navigation with arrows, distance and street names on verified firmware.
-- Car hotspot support, improved audio buffering and saved receive diagnostics.
-- Automatic address discovery, fixed-channel Wi-Fi fallbacks and successful-configuration memory.
-- Icon/text size, resolution and frame rate; applying a display change reconnects CarPlay.
-- Local diagnostic export. Reports are sent only if you choose to share them.
-- Separate installation alongside DiAuto. Run one projection app at a time.
+### 5. 五菱星光专属极简 UI 与车机调试工具
+- **屏幕安全区精准避让**：LingPlay 主页与 CarPlay 画面统一避让车机左侧 102 px 原厂导航栏与顶部 96 px 状态/通知栏，不被任何系统栏遮挡。
+- **无线 ADB (5557) 一键开关**：针对星光专用 5557 端口一键启停无线调试。
+- **免密码直达工程模式 ADB 页**：
+  - 无线 ADB 开启时，点击 **「直达 ADB 设置页」** 通过本机 ADB + `su -p` 直接拉起 `com.desaysv.sgmwengmode/.ui.AdbActivity`，跳过密码页；
+  - 界面实时按五菱规则 `F510C + (年份前两位+月) + (年份后两位+日)` 计算并显示当天工程密码（如 2026-12-09 为 `F510C3235`），ADB 关闭时点击自动打开工程模式并提示当天密码。
 
-This is **not an Apple-certified product**. The APK bundles an experimental accessory identity recovered from public Carlinkit firmware, not a newly provisioned MFi identity for DiPlay. A bundled private key is extractable. Acceptance after future iOS updates, reliability across head units and suitability of that identity for general distribution are unresolved. This release invites community testing; it is not a guarantee of universal compatibility.
+## 适配硬件环境
 
-Earlier releases were tested on the development DiLink5.1 car: live windshield guidance and street names work, Car hotspot now starts CarPlay, and Wi-Fi Direct performance is substantially improved. Audio underrun recovery is improved in 0.2.15; remaining cutouts need current diagnostic reports. The 0.2.16 software Opus microphone fallback was accepted on a BOS Mini A1 head unit (Android 9) with an iPhone 12 on iOS 27. The floating-map test build was installed on the development DiLink 5.1 car; feedback led to the pinch corrections in 0.2.9. Earlier wheel-speed and video contributions were tested on a BYD Tang with DiLink 5.0 and an iPhone 15 Pro on iOS 27; wheel-speed dead reckoning in tunnels remains unverified. Broader head-unit and iOS compatibility is not guaranteed. The HUD firmware scope and cleanup limits are documented in [BYD navigation](docs/BYD_NAVIGATION.md).
+| 项目 | 参数 |
+| --- | --- |
+| 车型 / 车机 | 五菱星光（Ling OS，`spm8666p2_64_car`） |
+| 处理器 / 系统 | MediaTek MT8666（ARM64 `arm64-v8a`），Android 9（API 28） |
+| 无线 ADB | `172.20.10.3:5557`（仅使用 5557 端口） |
+| 安装路径 | `/system/priv-app/DiPlayHudTest/DiPlayHudTest.apk`（`com.shihab.diplay.hudtest`） |
 
-## What’s new in 0.2.22
+## 编译与安装
 
-- Wireless CarPlay over the car hotspot connects again on BYD DiLink 3.0 and 4.0 head units where 0.2.21 stayed on "Opening CarPlay"; the **Hotspot interface (optional)** workaround can be cleared.
-- Music plays at the iPhone's speed over Wi-Fi again, from the first second of every song, without the 0.2.21 speed-up and stutter.
-- Over USB, WeChat voice messages, Voice Memos and dictation record your voice instead of silence.
-- Wired CarPlay connects on the first attempt after a replug, and the CarPlay screen and Home say why a connection failed and what to change.
-- DiPlay is available in Korean and Turkish.
-- New options, off by default: keep CarPlay in the launcher card, navigation prompts that ask for audio focus, calls at the call's own rate, a full-screen DiLink 3.0 dashboard map and the dashboard map on the Denza N9.
+```sh
+# 1. 编译带本地认证资源的调试版 APK
+DIPLAY_AUTH_ASSETS_DIR=/Users/guanmengyuan/.diplay-runtime-assets \
+  ./gradlew :mobile:assembleStandaloneDebug
 
-See [0.2.22 release notes](docs/RELEASE-NOTES-0.2.22.md) and [validation](docs/VALIDATION.md) for contribution links and remaining physical tests. General stutter, calls/Siri, decoder and model-specific reports still need current-device evidence. [0.2.21 notes](docs/RELEASE-NOTES-0.2.21.md) remain available as historical guidance.
+# 2. 推送为系统特权应用（自动写入权限白名单、重启并授予权限）
+./scripts/install_starlight_privapp.sh 172.20.10.3:5557
+```
 
-If a problem remains, reproduce it on **0.2.22**, then use **Settings → Diagnostics → Save diagnostic report**. Android 10+ normally saves to **Downloads/DiPlay**; Android 7.0–9 asks for storage access and saves there too. If unavailable, use **View report** or **Share** from the confirmation, which identifies external/private fallback storage. Review the `.txt` and attach it as a file to a matching [existing issue](https://github.com/shihabal3amri/DiPlay/issues), or [create one](https://github.com/shihabal3amri/DiPlay/issues/new/choose). Include vehicle/head-unit model, exact firmware and Android/DiLink, phone/iOS, connection backend, relevant settings, steps and failure time. Reports are shared only when you choose; never post your hotspot password.
+更多星光硬件实测记录见 [docs/STARLIGHT.md](docs/STARLIGHT.md)。
 
-## Documentation
+## 开源与致谢
 
-[Existing Wi-Fi / Same LAN](docs/EXISTING_WIFI.md) keeps the iPhone and head unit
-on an external router. See the guide for setup, build requirements and the
-BYD DiLink 4.0 / Android 10 clean-install validation result.
-
-- [Install and connect](docs/INSTALL.md)
-- [Compatibility and troubleshooting](docs/COMPATIBILITY.md)
-- [Smooth wireless CarPlay](docs/SMOOTH_WIRELESS.md)
-- [Privacy and diagnostic reports](docs/PRIVACY.md)
-- [Build from source](docs/BUILD.md) — select `mobile` for the main DiPlay app; `maphost` is a map sample.
-- [Validation](docs/VALIDATION.md)
-- [Release notes](CHANGELOG.md)
-- [Credits and licenses](docs/THIRD_PARTY_NOTICES.md)
-
-The app and the website include English, Arabic, Russian, Ukrainian, Spanish, Simplified Chinese, Traditional Chinese (Taiwan), Japanese, Italian, Korean and Turkish; the app is also available in Vietnamese, French and Brazilian Portuguese. Traditional Chinese uses Taiwan wording; the app also recognizes Hong Kong/Macao and explicit Hant selections without claiming separate regional translations. Choose the app language in Settings; on Android 13+, it stays synchronized with Android’s per-app language setting. See the [Traditional Chinese guide](README.zh-TW.md) for installation, settings, troubleshooting, privacy and build instructions.
-
-## Source and credits
-
-Based on [xcertplay](https://github.com/shilapi/xcertplay), GPL-3.0. The home/settings UI and website adapt [DiAuto](https://github.com/shihabal3amri/DiAuto), AGPL-3.0; that license is included in `docs/licenses`. Preserve those notices when distributing modifications. CarPlay and its icon belong to Apple Inc.; no Apple or BYD affiliation or endorsement is implied.
-
-This repository starts with a clean public source snapshot. Local research, tester reports and release-signing secrets are excluded. The complete source corresponding to the APK is provided with every release; experimental runtime identity assets are described separately in the build instructions and notices.
-
-## Local release packaging
-
-The release APK intentionally contains the experimental accessory identity. The Git repository and source archive exclude all accessory and Android signing keys; tests generate synthetic identities at runtime. Source/CI builds omit runtime identity assets by default. Local release builds explicitly select an external asset directory. Publishing the APK makes its bundled identity extractable; building locally does not preserve that identity's confidentiality.
+本项目基于 [DiPlay](https://github.com/shihabal3amri/DiPlay) / [xcertplay](https://github.com/shilapi/xcertplay)（GPL-3.0）与 [DiAuto](https://github.com/shihabal3amri/DiAuto)（AGPL-3.0）进行五菱星光专版深度定制。CarPlay 及相关图标版权归 Apple Inc. 所有。
