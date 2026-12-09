@@ -83,6 +83,13 @@ DIPLAY_AUTH_ASSETS_DIR=/Users/guanmengyuan/.diplay-runtime-assets \
 
 更多星光硬件实测记录见 [docs/STARLIGHT.md](docs/STARLIGHT.md)。
 
+## 免责声明
+
+- **仅供个人学习与技术研究使用**：本项目为个人针对车载 Android 音频链路、USB 通信与系统集成的学习与实验记录，**不面向任何商业用途、公开分发或盈利行为**。
+- **非官方授权产品**：本项目并非 Apple、上汽通用五菱（SGMW）或任何整车厂/供应商的官方或授权产品，与上述品牌无任何关联、背书或合作关系；`CarPlay` 及相关商标与图标版权归 Apple Inc. 所有。
+- **安全与风险自负**：修改车机系统分区（`priv-app`）、禁用系统应用或开启调试模式存在导致车机异常、失保或影响行车安全的风险。请在驻车安全环境下测试，切勿在驾驶过程中操作调试功能；因使用本项目产生的任何直接或间接损失、法律责任及安全风险均由使用者自行承担。
+- **不包含专有密钥**：本仓库仅包含开源代码与文档，不包含任何第三方认证密钥、签名证书或私有固件资产。
+
 ## 开源与致谢
 
-本项目基于 [DiPlay](https://github.com/shihabal3amri/DiPlay) / [xcertplay](https://github.com/shilapi/xcertplay)（GPL-3.0）与 [DiAuto](https://github.com/shihabal3amri/DiAuto)（AGPL-3.0）进行五菱星光专版深度定制。CarPlay 及相关图标版权归 Apple Inc. 所有。
+本项目基于 [DiPlay](https://github.com/shihabal3amri/DiPlay) / [xcertplay](https://github.com/shilapi/xcertplay)（GPL-3.0）与 [DiAuto](https://github.com/shihabal3amri/DiAuto)（AGPL-3.0）进行五菱星光专版学习与定制，沿用对应开源协议并保留原始版权声明。
