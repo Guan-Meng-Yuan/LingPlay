@@ -41,10 +41,11 @@ internal object StarlightDefaults {
 
             seed.edit().putBoolean(KEY_SEEDED, true).apply()
         }
-        // Starlight is wired-only: always keep wireless and Bluetooth auto-connect disabled.
+        // Starlight is wired-only: always keep wireless and Bluetooth auto-connect disabled, and default to 60 fps.
         AirPlayPersistence.saveWirelessEnabled(app, false)
         DiPlayPreferences.saveDefaultConnectionMode(app, DefaultConnectionMode.USB)
         DiPlayPreferences.saveConnectOnPhoneBluetooth(app, false)
+        AirPlayPersistence.saveFps(app, 60)
         // Separately from v1 seed: channel 0 left guidance on usage routing and the wheel on MUSIC.
         ensureNavigationAudioChannel(app)
         ensureSameTaskCarPlay(app)
