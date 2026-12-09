@@ -77,8 +77,12 @@ class DiPlayActivity : ComponentActivity() {
         scrollView = scroll
         rootLayout = root
         setContentView(scroll)
-        // Match CarPlayHostActivity's safe area: keep LingPlay clear of Starlight's left OEM sidebar & top status bar.
-        StarlightScreenInset.apply(this, scroll)
+        // Keep LingPlay clear of Starlight's OEM left sidebar (102px) and top status/notification bar (96px).
+        if (StarlightScreenInset.active()) {
+            scroll.setPadding(StarlightScreenInset.sidePx(), 96, 0, 0)
+        } else {
+            StarlightScreenInset.apply(this, scroll)
+        }
 
         removeHeadlightListener = StarlightHeadlights.listen {
             runOnUiThread {
