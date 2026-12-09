@@ -1,6 +1,6 @@
 # LingPlay · 五菱星光专版 CarPlay
 
-> **实车完美适配**：**2024款 五菱星光（代号 `F510C`，Ling OS / 德赛西威 `spm8666p2_64_car` / 固件 `V4.1.36` / Android 9）**，有线 CarPlay 60Hz 画面、通话回声消除、24 kHz 导航播报、方向盘控制、车机 GPS 转发与 VHAL 跟随大灯均已实车完整验证。
+> **实车完美适配**：**2024款 五菱星光共创版（代号 `F510C`，Ling OS / 德赛西威 `spm8666p2_64_car` / 固件 `V4.1.36` / Android 9）**，有线 CarPlay 60Hz 画面、通话回声消除、24 kHz 导航播报、方向盘控制、车机 GPS 转发与 VHAL 跟随大灯均已实车完整验证。
 
 专为 **五菱星光（Ling OS / `spm8666p2_64_car` / Android 9 / MT8666）** 深度定制的有线 CarPlay 车机端应用，永久裁剪无关车型（BYD / Geely / 仪表投屏等）代码，只保留五菱星光日常驾驶最稳、最好用的核心能力。
 
@@ -40,7 +40,7 @@
 
 | 项目 | 参数 |
 | --- | --- |
-| 完美适配车型 | 2024款 五菱星光（代号 `F510C`，Ling OS，`spm8666p2_64_car`，固件 `V4.1.36`） |
+| 完美适配车型 | 2024款 五菱星光共创版（代号 `F510C`，Ling OS，`spm8666p2_64_car`，固件 `V4.1.36`） |
 | 处理器 / 系统 | MediaTek MT8666（ARM64 `arm64-v8a`），Android 9（API 28） |
 | 无线 ADB | `<车机IP>:5557`（固定 5557 端口；IP 随热点/Wi-Fi 变化，需按下方步骤自行查看，例如 `172.20.10.3:5557`） |
 | 安装路径 | `/system/priv-app/DiPlayHudTest/DiPlayHudTest.apk`（`com.shihab.diplay.hudtest`） |
