@@ -47,6 +47,10 @@ internal object StarlightDefaults {
         // Separately from v1 seed: channel 0 left guidance on usage routing and the wheel on MUSIC.
         ensureNavigationAudioChannel(app)
         ensureSameTaskCarPlay(app)
+        ensureCallEchoCancellation(app)
+        ensureSpeechWithoutLowRates(app)
+        ensureCallVoiceFilter(app)
+        ensureLocationReporting(app)
     }
 
     private fun ensureNavigationAudioChannel(app: Context) {
@@ -58,5 +62,29 @@ internal object StarlightDefaults {
         val airplay = app.getSharedPreferences("xcertplay_airplay", Context.MODE_PRIVATE)
         if (airplay.contains("carplay_same_task")) return
         AirPlayPersistence.saveCarPlaySameTask(app, true)
+    }
+
+    private fun ensureCallEchoCancellation(app: Context) {
+        val airplay = app.getSharedPreferences("xcertplay_airplay", Context.MODE_PRIVATE)
+        if (airplay.contains("call_echo_cancellation")) return
+        AirPlayPersistence.saveCallEchoCancellation(app, true)
+    }
+
+    private fun ensureSpeechWithoutLowRates(app: Context) {
+        val airplay = app.getSharedPreferences("xcertplay_airplay", Context.MODE_PRIVATE)
+        if (airplay.contains("speech_without_8_16_khz")) return
+        AirPlayPersistence.saveSpeechWithout8And16Khz(app, true)
+    }
+
+    private fun ensureCallVoiceFilter(app: Context) {
+        val airplay = app.getSharedPreferences("xcertplay_airplay", Context.MODE_PRIVATE)
+        if (airplay.contains("call_voice_filter")) return
+        AirPlayPersistence.saveCallVoiceFilter(app, true)
+    }
+
+    private fun ensureLocationReporting(app: Context) {
+        val airplay = app.getSharedPreferences("xcertplay_airplay", Context.MODE_PRIVATE)
+        if (airplay.contains("location_reporting_enabled")) return
+        AirPlayPersistence.saveLocationReportingEnabled(app, true)
     }
 }

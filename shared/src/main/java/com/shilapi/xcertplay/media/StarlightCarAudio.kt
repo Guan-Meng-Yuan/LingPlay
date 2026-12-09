@@ -35,11 +35,10 @@ internal object StarlightCarAudio {
     const val STREAM_NAVIGATION = 11
 
     /**
-     * Soft PCM boost for CarPlay telephony on this ROM. Wheel volume still follows
-     * [AudioManager.STREAM_VOICE_CALL] (0–39); mid-scale (~20) is otherwise too quiet through
-     * the `cp_phone` path compared with native BT phone.
+     * Soft PCM boost for CarPlay telephony on this ROM. Keep at 0 dB so loud far-end speech does
+     * not clip digitally (nonlinear clipping breaks linear AEC); use the 0–39 wheel volume instead.
      */
-    const val CALL_SOFT_GAIN_DB = 9
+    const val CALL_SOFT_GAIN_DB = 0
 
     private const val TAG = "xcertplay-usb"
     private const val MANAGER = "com.desaysv.ivi.platformadapter.app.audio.SvCarAudioManager"
@@ -132,12 +131,12 @@ internal object StarlightCarAudio {
      * volControlStream=0x1000000 and MediaSession throws "Bad stream type", so the wheel shows no bar.
      * Do not also adjust volume from SvKeyPolicy — that would step twice per press.
      */
-    fun enterPhone(context: Context?, type: String = TYPE_CP_PHONE): Boolean {
+    fun enterPhone(context: Context?, type: String = TYPE_CP_PHONE, enableEcnr: Boolean = true): Boolean {
         if (!isStarlight()) return false
         val first = phoneSessions.getAndIncrement() == 0
         if (!first) return true
         val mcu = setStreamToMcu(context, type)
-        val ecnr = switchEcnr(context, type, true)
+        val ecnr = switchEcnr(context, type, enableEcnr)
         val focus = requestPhoneFocus(context, type)
         val volume = ensureVoiceVolume(context)
         val control = forcePhoneVolumeControl(context)

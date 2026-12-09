@@ -681,9 +681,13 @@ class AndroidMediaSink(
             if (starlightPhoneStream != null) return
             starlightPhoneStream = id
         }
-        val ok = StarlightCarAudio.enterPhone(appContext, StarlightCarAudio.TYPE_CP_PHONE)
-        Log.i("xcertplay-usb", "Audio: starlight cp_phone entered stream=$id ok=$ok")
-        runCatching { onAudioDiagnostic("Audio: starlight cp_phone entered stream=$id ok=$ok") }
+        val ok = StarlightCarAudio.enterPhone(
+            appContext,
+            StarlightCarAudio.TYPE_CP_PHONE,
+            enableEcnr = !callEchoCancellation,
+        )
+        Log.i("xcertplay-usb", "Audio: starlight cp_phone entered stream=$id ok=$ok ecnr=${!callEchoCancellation}")
+        runCatching { onAudioDiagnostic("Audio: starlight cp_phone entered stream=$id ok=$ok ecnr=${!callEchoCancellation}") }
     }
 
     private fun restoreStarlightPhone(id: AudioStreamId?) {
@@ -848,7 +852,13 @@ class AndroidMediaSink(
         // The car's phone audio state cancels the echo itself; a second canceller would work against it.
         val echoReference = if (callEchoCancellation && format.audioType == TELEPHONY_AUDIO_TYPE && format.sampleRate > 0 &&
             !PhoneAudioRoute.isHoldingCarPhoneAudio()) {
-            EchoReference(format.sampleRate).also { callEchoReferences[id] = it }
+            val reference = if (StarlightCarAudio.isStarlight()) {
+                // Keep sample-accurate phase lock on Starlight's single MTK audio clock; avoid 5 ms jitter slews.
+                EchoReference(format.sampleRate, slewMillis = 25, resyncMillis = 80)
+            } else {
+                EchoReference(format.sampleRate)
+            }
+            reference.also { callEchoReferences[id] = it }
         } else {
             callEchoReferences.remove(id)
             null

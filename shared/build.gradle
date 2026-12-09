@@ -36,10 +36,18 @@ android {
         targetCompatibility = JavaVersion.VERSION_11
     }
 }
+tasks.withType(org.jetbrains.kotlin.gradle.tasks.KotlinCompile).configureEach {
+    compilerOptions {
+        freeCompilerArgs.add('-Xskip-metadata-version-check')
+    }
+}
 dependencies {
     implementation libs.androidx.app
     implementation libs.bouncycastle
     implementation libs.jmdns
+    implementation('cn.enaium.webrtc:webrtc-aec3-kmp-android:1.0.4-rolling.pRJneQThJ') {
+        exclude group: 'org.jetbrains.kotlin'
+    }
     testImplementation libs.junit
     testImplementation 'org.robolectric:robolectric:4.17'
 }

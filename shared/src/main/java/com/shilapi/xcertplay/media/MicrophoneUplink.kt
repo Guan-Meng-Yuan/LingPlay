@@ -34,7 +34,23 @@ internal class MicrophoneUplink(
     /** The call's far-end audio; when set, telephony capture runs DiPlay's own echo canceller. */
     private val echoReference: EchoReference? = null,
     private val echoCancellerFactory: (Int, Int, Int) -> CallEchoCanceller? = { frame, rate, tail ->
-        SpeexEchoCanceller.create(frame, rate, tail)
+        if (StarlightCarAudio.isStarlight()) {
+            WebRtcEchoCanceller.create(
+                frameSamples = frame,
+                sampleRate = rate,
+                defaultDelayBlocks = 10,
+                audioBufferDelayMs = 40,
+            ) ?: SpeexEchoCanceller.create(
+                frame,
+                rate,
+                tail,
+                suppressDb = SpeexEchoCanceller.STARLIGHT_ECHO_SUPPRESS_DB,
+                suppressActiveDb = SpeexEchoCanceller.STARLIGHT_ECHO_SUPPRESS_ACTIVE_DB,
+                subFrames = 1,
+            )
+        } else {
+            SpeexEchoCanceller.create(frame, rate, tail)
+        }
     },
     private val opusEncoderFactory: (Int) -> MicrophoneOpusEncoder? = { bitrate ->
         MicrophoneOpusEncoders.create(
@@ -197,7 +213,8 @@ internal class MicrophoneUplink(
                 echoCanceller = createEchoCanceller()
                 if (!speakerphoneCall) effects = voiceEffects(nextRecorder.audioSessionId)
                 if (echoReference != null) {
-                    effectDecision("echo canceller enabled=${echoCanceller != null} tail=${ECHO_TAIL_MILLIS}ms")
+                    val engine = if (echoCanceller is WebRtcEchoCanceller) "webrtc-aec3" else "speex"
+                    effectDecision("echo canceller enabled=${echoCanceller != null} engine=$engine tail=${echoTailMillis()}ms")
                 }
             }
             nextRecorder.startRecording()
@@ -259,8 +276,14 @@ internal class MicrophoneUplink(
             effectDecision("echo canceller skipped rate=${config.sampleRate} channels=${config.channels}")
             return null
         }
-        return echoCancellerFactory(config.frameBytes / 2, config.sampleRate, ECHO_TAIL_MILLIS)
+        return echoCancellerFactory(config.frameBytes / 2, config.sampleRate, echoTailMillis())
     }
+
+    private fun echoTailMillis(): Int =
+        if (StarlightCarAudio.isStarlight()) STARLIGHT_ECHO_TAIL_MILLIS else ECHO_TAIL_MILLIS
+
+    private fun echoReferenceLeadNs(): Long =
+        if (StarlightCarAudio.isStarlight()) STARLIGHT_ECHO_REFERENCE_LEAD_NS else ECHO_REFERENCE_LEAD_NS
 
     private fun voiceEffects(sessionId: Int): List<AudioEffect> {
         if (carPhoneState()) {
@@ -358,6 +381,26 @@ internal class MicrophoneUplink(
         var canceller = echoCanceller
         var clock = canceller?.let { CaptureClock(config.sampleRate) }
         val reference = canceller?.let { ShortArray(it.frameSamples) }
+        val echoDiag = canceller?.let {
+            EchoDiagnostics(
+                frameMs = (config.frameBytes / 2) * 1000 / config.sampleRate.coerceAtLeast(1),
+                statusSuffix = {
+                    val resyncs = echoReference?.resyncCount ?: 0
+                    val slews = echoReference?.slewCount ?: 0
+                    val stamped = clock?.lastStamped ?: false
+                    val aec3 = (canceller as? WebRtcEchoCanceller)?.metricsSummary() ?: ""
+                    " resyncs=$resyncs slews=$slews stamped=$stamped$aec3"
+                },
+            ) { msg ->
+                Log.i(TAG, msg)
+                runCatching { onDiagnostic(msg) }
+            }
+        }
+        val nlpGate = if (canceller != null && canceller !is WebRtcEchoCanceller && StarlightCarAudio.isStarlight()) {
+            StarlightEchoNlpGate()
+        } else {
+            null
+        }
         var filled = 0
         var noAudioRestarts = 0
         var lastAudioNs = System.nanoTime()
@@ -442,7 +485,8 @@ internal class MicrophoneUplink(
                         val activeClock = clock
                         if (activeCanceller != null && activeClock != null && reference != null) {
                             // Ask slightly ahead of the frame so speaker latency the clock misses stays inside the tail.
-                            echoReference?.read(reference, activeClock.frameEndNs(offset / 2) + ECHO_REFERENCE_LEAD_NS)
+                            echoReference?.read(reference, activeClock.frameEndNs(offset / 2) + echoReferenceLeadNs())
+                            val inRms = echoDiag?.pcm16Rms(frame) ?: 0f
                             val processed = try {
                                 activeCanceller.process(frame, reference)
                             } catch (error: RuntimeException) {
@@ -452,7 +496,10 @@ internal class MicrophoneUplink(
                                 Log.w(TAG, "microphone native echo processing unavailable; restoring platform AEC", error)
                                 false
                             }
-                            if (!processed) {
+                            if (processed) {
+                                nlpGate?.process(frame, reference)
+                                echoDiag?.record(reference, inRms, echoDiag.pcm16Rms(frame))
+                            } else {
                                 restorePlatformEchoCancellation()
                                 canceller = null
                             }
@@ -851,6 +898,13 @@ internal class MicrophoneUplink(
         const val CLOSE_JOIN_MILLIS = 500L
         const val ECHO_TAIL_MILLIS = 250
         const val ECHO_REFERENCE_LEAD_NS = 30_000_000L
+        /**
+         * Measured on Wuling Starlight (`spm8666p2_64_car`): acoustic echo arrives 200-220 ms after
+         * playbackHeadPosition (ALSA 160 ms out + 120 ms in + DSP). Delaying the reference by 180 ms
+         * places the main echo peak at 20-40 ms (safely causal for WebRTC AEC3's delay estimator).
+         */
+        const val STARLIGHT_ECHO_TAIL_MILLIS = 100
+        const val STARLIGHT_ECHO_REFERENCE_LEAD_NS = -180_000_000L
         const val TELEPHONY = "telephony"
         const val READ_RESTART_PAUSE_MILLIS = 50L
         /** Per stream; one failure uses at most one restart plus one new recorder per [REBUILD_BACKOFF_MILLIS]. */
@@ -896,13 +950,16 @@ internal class CaptureClock(private val sampleRate: Int) {
     private var samplesRead = 0L
     private var lastReadSamples = 0
     private var lastReadEndNs = 0L
+    @Volatile var lastStamped = false
+        private set
 
     fun read(recorder: MicrophoneRecorder, samples: Int) {
         samplesRead += samples
         lastReadSamples = samples
         val now = System.nanoTime()
         val stamped = runCatching { recorder.timestamp(timestamp) }.getOrDefault(false)
-        lastReadEndNs = if (stamped && timestamp.nanoTime > 0) {
+        lastStamped = stamped && timestamp.nanoTime > 0
+        lastReadEndNs = if (lastStamped) {
             timestamp.nanoTime + (samplesRead - timestamp.framePosition) * 1_000_000_000L / sampleRate
         } else {
             now - FALLBACK_LATENCY_NS
@@ -980,4 +1037,202 @@ private class PlatformMicrophoneRecorder(private val record: AudioRecord) : Micr
         record.getTimestamp(into, AudioTimestamp.TIMEBASE_MONOTONIC) == AudioRecord.SUCCESS
 
     override fun release() = record.release()
+}
+
+/**
+ * Lightweight 5-second envelope correlation & ERLE diagnostic for the call echo canceller.
+ * Computes lag between far-end reference RMS and near-end mic RMS over [-200 ms, +500 ms]
+ * so head-unit playback/capture buffer delay can be verified directly from logcat.
+ */
+private class EchoDiagnostics(
+    private val frameMs: Int,
+    private val statusSuffix: () -> String = { "" },
+    private val report: (String) -> Unit,
+) {
+    private val refEnv = FloatArray(WINDOW_FRAMES)
+    private val micEnv = FloatArray(WINDOW_FRAMES)
+    private val outEnv = FloatArray(WINDOW_FRAMES)
+    private var count = 0
+
+    fun pcm16Rms(pcm: ByteArray): Float {
+        val samples = pcm.size / 2
+        if (samples <= 0) return 0f
+        var sumSq = 0.0
+        var i = 0
+        while (i + 1 < pcm.size) {
+            val s = ((pcm[i + 1].toInt() shl 8) or (pcm[i].toInt() and 0xff)).toShort().toDouble()
+            sumSq += s * s
+            i += 2
+        }
+        return kotlin.math.sqrt(sumSq / samples).toFloat()
+    }
+
+    private fun shortRms(pcm: ShortArray): Float {
+        if (pcm.isEmpty()) return 0f
+        var sumSq = 0.0
+        for (s in pcm) {
+            val d = s.toDouble()
+            sumSq += d * d
+        }
+        return kotlin.math.sqrt(sumSq / pcm.size).toFloat()
+    }
+
+    fun record(reference: ShortArray, inRms: Float, outRms: Float) {
+        refEnv[count] = shortRms(reference)
+        micEnv[count] = inRms
+        outEnv[count] = outRms
+        count++
+        if (count >= WINDOW_FRAMES) {
+            flush()
+            count = 0
+        }
+    }
+
+    private fun flush() {
+        var refEnergy = 0.0
+        var inEnergy = 0.0
+        var outEnergy = 0.0
+        for (i in 0 until WINDOW_FRAMES) {
+            refEnergy += refEnv[i].toDouble() * refEnv[i]
+            inEnergy += micEnv[i].toDouble() * micEnv[i]
+            outEnergy += outEnv[i].toDouble() * outEnv[i]
+        }
+        val refMeanRms = kotlin.math.sqrt(refEnergy / WINDOW_FRAMES)
+        val inMeanRms = kotlin.math.sqrt(inEnergy / WINDOW_FRAMES)
+        val outMeanRms = kotlin.math.sqrt(outEnergy / WINDOW_FRAMES)
+
+        // Positive lag means mic echo arrives AFTER the reference frame (causal for AEC).
+        var bestLag = 0
+        var bestCorr = 0.0
+        val minLag = -10
+        val maxLag = 25
+        for (lag in minLag..maxLag) {
+            var num = 0.0
+            var denR = 0.0
+            var denM = 0.0
+            val start = maxOf(0, -lag)
+            val end = minOf(WINDOW_FRAMES, WINDOW_FRAMES - lag)
+            for (i in start until end) {
+                val r = refEnv[i].toDouble()
+                val m = micEnv[i + lag].toDouble()
+                num += r * m
+                denR += r * r
+                denM += m * m
+            }
+            val denom = kotlin.math.sqrt(denR * denM)
+            if (denom > 1.0) {
+                val corr = num / denom
+                if (corr > bestCorr) {
+                    bestCorr = corr
+                    bestLag = lag
+                }
+            }
+        }
+        val refDbfs = toDbfs(refMeanRms)
+        val inDbfs = toDbfs(inMeanRms)
+        val outDbfs = toDbfs(outMeanRms)
+        val erleDb = if (inMeanRms > 1.0 && outMeanRms > 1.0) {
+            (20.0 * kotlin.math.log10(inMeanRms / outMeanRms)).toInt()
+        } else {
+            0
+        }
+        val lagMs = bestLag * frameMs.coerceAtLeast(1)
+        val corrStr = String.format(java.util.Locale.US, "%.2f", bestCorr)
+        report("Microphone: echo diag lagMs=$lagMs corr=$corrStr refDbfs=$refDbfs inDbfs=$inDbfs outDbfs=$outDbfs erleDb=$erleDb${statusSuffix()}")
+    }
+
+    private fun toDbfs(rms: Double): Int =
+        if (rms <= 1.0) -90 else (20.0 * kotlin.math.log10(rms / 32768.0)).toInt()
+
+    private companion object {
+        const val WINDOW_FRAMES = 250
+    }
+}
+
+/**
+ * Post-AEC nonlinear residual echo suppressor for Wuling Starlight.
+ * Covers the initial convergence window and double-talk recovery transients where linear Speex
+ * still leaks audible echo, while opening immediately when near-end speech rises above the
+ * measured cabin coupling ratio (~-24 dB).
+ */
+private class StarlightEchoNlpGate {
+    private val refHistory = FloatArray(HISTORY_FRAMES)
+    private var histIdx = 0
+    private var currentGain = 1f
+
+    fun process(frame: ByteArray, reference: ShortArray) {
+        val refRms = shortRms(reference)
+        refHistory[histIdx] = refRms
+        histIdx = (histIdx + 1) % HISTORY_FRAMES
+
+        var farEnv = 0f
+        for (v in refHistory) if (v > farEnv) farEnv = v
+
+        val targetGain = if (farEnv <= FAR_SPEECH_RMS) {
+            1f
+        } else {
+            val outRms = pcm16Rms(frame)
+            val ratio = outRms / farEnv
+            when {
+                ratio <= ECHO_ONLY_RATIO -> MIN_GAIN
+                ratio >= NEAR_SPEECH_RATIO -> 1f
+                else -> {
+                    val t = (ratio - ECHO_ONLY_RATIO) / (NEAR_SPEECH_RATIO - ECHO_ONLY_RATIO)
+                    MIN_GAIN + (1f - MIN_GAIN) * t
+                }
+            }
+        }
+
+        val prevGain = currentGain
+        val alpha = if (targetGain > currentGain) RELEASE_ALPHA else ATTACK_ALPHA
+        currentGain += (targetGain - currentGain) * alpha
+
+        if (prevGain >= 0.999f && currentGain >= 0.999f) return
+        val samples = frame.size / 2
+        if (samples <= 0) return
+        val step = (currentGain - prevGain) / samples
+        var g = prevGain
+        var i = 0
+        while (i + 1 < frame.size) {
+            val s = ((frame[i + 1].toInt() shl 8) or (frame[i].toInt() and 0xff)).toShort().toFloat()
+            val scaled = (s * g).toInt().coerceIn(Short.MIN_VALUE.toInt(), Short.MAX_VALUE.toInt())
+            frame[i] = scaled.toByte()
+            frame[i + 1] = (scaled shr 8).toByte()
+            g += step
+            i += 2
+        }
+    }
+
+    private fun pcm16Rms(pcm: ByteArray): Float {
+        val samples = pcm.size / 2
+        if (samples <= 0) return 0f
+        var sumSq = 0.0
+        var i = 0
+        while (i + 1 < pcm.size) {
+            val s = ((pcm[i + 1].toInt() shl 8) or (pcm[i].toInt() and 0xff)).toShort().toDouble()
+            sumSq += s * s
+            i += 2
+        }
+        return kotlin.math.sqrt(sumSq / samples).toFloat()
+    }
+
+    private fun shortRms(pcm: ShortArray): Float {
+        if (pcm.isEmpty()) return 0f
+        var sumSq = 0.0
+        for (s in pcm) {
+            val d = s.toDouble()
+            sumSq += d * d
+        }
+        return kotlin.math.sqrt(sumSq / pcm.size).toFloat()
+    }
+
+    private companion object {
+        const val HISTORY_FRAMES = 5
+        const val FAR_SPEECH_RMS = 120f
+        const val ECHO_ONLY_RATIO = 0.10f
+        const val NEAR_SPEECH_RATIO = 0.16f
+        const val MIN_GAIN = 0.03f
+        const val ATTACK_ALPHA = 0.55f
+        const val RELEASE_ALPHA = 0.85f
+    }
 }

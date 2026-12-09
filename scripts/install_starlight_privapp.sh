@@ -106,7 +106,7 @@ if [ ! -f "$PREFS" ]; then
   printf "%s\n" "<?xml version='1.0' encoding='utf-8' standalone='yes' ?>" "<map>" "</map>" > "$PREFS"
 fi
 # Remove keys we are about to set, then append before </map>.
-sed -i '/name="car_brand_badge"/d;/name="oem_label"/d;/name="declare_automatic_appearance"/d;/name="carplay_night_mode"/d;/name="app_appearance"/d;/name="auto_start_on_boot"/d;/name="usb_charging_current"/d;/name="wireless_enabled"/d;/name="navigation_audio_channel"/d;/name="carplay_same_task"/d' "$PREFS"
+sed -i '/name="car_brand_badge"/d;/name="oem_label"/d;/name="declare_automatic_appearance"/d;/name="carplay_night_mode"/d;/name="app_appearance"/d;/name="auto_start_on_boot"/d;/name="usb_charging_current"/d;/name="wireless_enabled"/d;/name="navigation_audio_channel"/d;/name="carplay_same_task"/d;/name="call_echo_cancellation"/d;/name="speech_without_8_16_khz"/d;/name="call_voice_filter"/d;/name="location_reporting_enabled"/d' "$PREFS"
 sed -i 's#</map>#    <string name="car_brand_badge">wuling</string>\
     <string name="oem_label">五菱</string>\
     <boolean name="declare_automatic_appearance" value="false" />\
@@ -117,6 +117,10 @@ sed -i 's#</map>#    <string name="car_brand_badge">wuling</string>\
     <boolean name="wireless_enabled" value="false" />\
     <int name="navigation_audio_channel" value="11" />\
     <boolean name="carplay_same_task" value="true" />\
+    <boolean name="call_echo_cancellation" value="true" />\
+    <boolean name="speech_without_8_16_khz" value="true" />\
+    <boolean name="call_voice_filter" value="true" />\
+    <boolean name="location_reporting_enabled" value="true" />\
 </map>#' "$PREFS"
 u=$(stat -c %u /data/data/com.shihab.diplay.hudtest 2>/dev/null || echo 10059)
 g=$(stat -c %g /data/data/com.shihab.diplay.hudtest 2>/dev/null || echo 10059)
@@ -143,8 +147,12 @@ run shell "sqlite3 $LAUNCHER_DB \"INSERT INTO Launcher_Component (itemType, prov
 run shell "sqlite3 $LAUNCHER_DB \"SELECT card_id,title,packageName,className,locationType FROM Launcher_Component WHERE packageName='$PKG';\"" || true
 run shell "am force-stop com.sgmw.lingos.eq100.launcher" || true
 
-echo "Allowing VPN without a consent dialog (wired AirPlay)"
+echo "Allowing VPN without a consent dialog (wired AirPlay) and granting GPS permissions"
 run shell "appops set $PKG ACTIVATE_VPN allow" || true
+run shell "pm grant $PKG android.permission.ACCESS_FINE_LOCATION" || true
+run shell "pm grant $PKG android.permission.ACCESS_COARSE_LOCATION" || true
+run shell "settings put secure location_mode 3" || true
+run shell "settings put secure location_providers_allowed +gps" || true
 
 echo "Persisting iPhone USB preference for any currently attached Apple device"
 APP_UID=$(run shell "dumpsys package $PKG | sed -n 's/.*userId=\\([0-9][0-9]*\\).*/\\1/p' | head -1" | tr -d '\r')

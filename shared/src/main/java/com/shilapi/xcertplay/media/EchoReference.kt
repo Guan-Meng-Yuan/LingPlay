@@ -10,7 +10,12 @@ import kotlin.math.sign
  * audio is still queued ahead of the speaker. That anchors a speaker clock, so the microphone can ask
  * for the samples that were playing over the window it just captured.
  */
-internal class EchoReference(val sampleRate: Int, capacityMillis: Int = 2_000) {
+internal class EchoReference(
+    val sampleRate: Int,
+    capacityMillis: Int = 2_000,
+    private val slewMillis: Int = SLEW_MILLIS,
+    private val resyncMillis: Int = RESYNC_MILLIS,
+) {
     // A zero-length ring is legal to allocate but divides by zero on the first append.
     private val ring = ShortArray(maxOf(1, (sampleRate.toLong() * capacityMillis / 1000).toInt()))
     private var written = 0L
@@ -21,6 +26,10 @@ internal class EchoReference(val sampleRate: Int, capacityMillis: Int = 2_000) {
     private val errors = LongArray(ERROR_WINDOW)
     private var errorAt = 0
     private var errorCount = 0
+    @Volatile var resyncCount = 0
+        private set
+    @Volatile var slewCount = 0
+        private set
 
     /**
      * [pcm] is 16-bit little-endian, interleaved over [channels]. [pendingFrames] is the audio still
@@ -100,17 +109,21 @@ internal class EchoReference(val sampleRate: Int, capacityMillis: Int = 2_000) {
         if (errorCount == errors.size) {
             val mean = errors.sum() / errors.size
             when {
-                abs(mean) > sampleRate * RESYNC_MILLIS / 1000L -> {
+                abs(mean) > sampleRate * resyncMillis / 1000L -> {
                     cursor = estimate
                     settled = false
                     errorCount = 0
+                    resyncCount++
                 }
                 !settled -> {
                     cursor += mean
                     settled = true
                     errorCount = 0
                 }
-                abs(mean) > sampleRate * SLEW_MILLIS / 1000L -> cursor += mean.sign
+                abs(mean) > sampleRate * slewMillis / 1000L -> {
+                    cursor += mean.sign
+                    slewCount++
+                }
             }
         }
         return cursor
