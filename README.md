@@ -9,6 +9,7 @@
 ### 1. 有线 USB CarPlay（任意 iPhone 即插即用）
 - **通用免弹窗授权**：以系统特权应用（`priv-app` + `MANAGE_USB`）运行，插入**任意一台 iPhone** 均在后台自动静默授予 USB 权限并拉起 CarPlay，无需每次手动点确认框。
 - **开机自启与自动连接**：支持车机启动自动拉起，插线即连；CarPlay 中点击车标可随时返回 LingPlay 主页，后台保持连接不断开。
+- **有线 60 Hz 流畅画面**：默认以 60 fps 协商 CarPlay 画面，滑动与地图拖动更顺滑。
 - **设备识别名统一为 `LingPlay`**：iPhone 端 CarPlay 授权弹窗与车载列表均显示为 `LingPlay`。
 
 ### 2. 通话音质与回声消除（C++ Native + WebRTC AEC3）
@@ -39,8 +40,25 @@
 | --- | --- |
 | 车型 / 车机 | 五菱星光（Ling OS，`spm8666p2_64_car`） |
 | 处理器 / 系统 | MediaTek MT8666（ARM64 `arm64-v8a`），Android 9（API 28） |
-| 无线 ADB | `172.20.10.3:5557`（仅使用 5557 端口） |
+| 无线 ADB | `<车机IP>:5557`（固定 5557 端口；IP 随热点/Wi-Fi 变化，需按下方步骤自行查看，例如 `172.20.10.3:5557`） |
 | 安装路径 | `/system/priv-app/DiPlayHudTest/DiPlayHudTest.apk`（`com.shihab.diplay.hudtest`） |
+
+## 如何开启无线 ADB 并查看车机 IP
+
+每台车机在不同热点/Wi-Fi 下的 IP 地址都可能不同，首次安装前请先按以下步骤进入五菱星光工程模式开启无线 ADB 并查看当前 IP：
+
+1. 打开车机 **设置** App（左侧快捷栏第 6 个图标）→ **系统** → **系统信息**；
+2. 在弹出的系统信息弹窗中，依次点击：**左下角 1 次 → 右下角 1 次 → 连续点击「车机软件版本」**，进入工程模式密码页；
+3. 输入当天动态密码：规则为 `F510C` + `(年份前两位 + 月)` + `(年份后两位 + 日)`（例如 2026 年 12 月 9 日为 `20+12=32`、`26+9=35` → **`F510C3235`**）；
+4. 进入 **「工程师模式」** 后，底部会显示当前车机 IP（如 `IP地址：172.20.10.3`）。按图中红/黄框顺序依次点击即可进入隐藏的 **ADB 设置页** 开启无线调试：
+   - **① 右上角空白处点 1 次**
+   - **② 中间 `IP地址` 处点 2 次**
+   - **③ 右下角空白处点 3 次**
+   - **④ 右上角空白处再点 1 次**
+
+![五菱星光工程模式进入 ADB 设置页图解](docs/images/starlight-engmode-adb-guide.png)
+
+> 装好 LingPlay 后，后续只要无线 ADB 处于开启状态，在 LingPlay 主页直接点 **「直达 ADB 设置页」** 即可跳过密码直达；即使 ADB 关闭，按钮上也会自动算出当天密码供查看。
 
 ## 编译与安装
 
@@ -49,8 +67,8 @@
 DIPLAY_AUTH_ASSETS_DIR=/Users/guanmengyuan/.diplay-runtime-assets \
   ./gradlew :mobile:assembleStandaloneDebug
 
-# 2. 推送为系统特权应用（自动写入权限白名单、重启并授予权限）
-./scripts/install_starlight_privapp.sh 172.20.10.3:5557
+# 2. 推送为系统特权应用（将 <车机IP> 替换为上方查到的实际 IP，例如 172.20.10.3）
+./scripts/install_starlight_privapp.sh <车机IP>:5557
 ```
 
 更多星光硬件实测记录见 [docs/STARLIGHT.md](docs/STARLIGHT.md)。
