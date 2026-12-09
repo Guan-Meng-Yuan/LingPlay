@@ -25,6 +25,18 @@ object ConnectionDiagnosticLines {
             "cachedServiceCount=${cachedServiceCount ?: "unknown"} " +
             "cachedIap2Service=${cachedIap2Service ?: "unknown"}"
 
+    /** The iPhone DiPlay chose in Settings: whether it is still paired. */
+    fun savedBluetoothIphone(bonded: Int, stillPaired: Boolean): String =
+        "wireless Bluetooth iPhone choice=saved bonded=$bonded savedStillPaired=$stillPaired"
+
+    /**
+     * How many paired iPhones DiPlay saw and how many were connected when it picked one. [connected]
+     * counts the ones a Bluetooth profile reports when none answered directly.
+     */
+    fun automaticBluetoothIphone(bonded: Int, bondedIphones: Int, directlyConnected: Int, connected: Int): String =
+        "wireless Bluetooth iPhone choice=automatic bonded=$bonded bondedIPhones=$bondedIphones " +
+            "directlyConnected=$directlyConnected connected=$connected"
+
     /**
      * A USB attach or detach of an iPhone. Android gives each enumeration a new [deviceId], so a cable
      * that keeps dropping shows as a run of attaches with rising ids (#1216).

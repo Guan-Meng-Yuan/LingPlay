@@ -79,10 +79,12 @@ internal object DiPlayBootstrap {
 }
 
 internal enum class DefaultConnectionMode(val key: String) {
-    USB("usb");
+    USB("usb"),
+    WIRELESS("wireless");
 
     companion object {
-        fun fromKey(@Suppress("UNUSED_PARAMETER") key: String?): DefaultConnectionMode = USB
+        fun fromKey(key: String?): DefaultConnectionMode =
+            entries.firstOrNull { it.key == key } ?: WIRELESS
     }
 }
 
@@ -93,18 +95,20 @@ internal object DiPlayPreferences {
     fun savePhone(context: Context, address: String, name: String) {
         prefs(context).edit().putString("phone_address", address).putString("phone_name", name).apply()
     }
-    fun defaultConnectionMode(@Suppress("UNUSED_PARAMETER") context: Context) = DefaultConnectionMode.USB
-    fun saveDefaultConnectionMode(@Suppress("UNUSED_PARAMETER") context: Context, @Suppress("UNUSED_PARAMETER") mode: DefaultConnectionMode) {
-        prefs(context).edit().putString("default_connection_mode", DefaultConnectionMode.USB.key).apply()
+    fun defaultConnectionMode(context: Context): DefaultConnectionMode =
+        DefaultConnectionMode.fromKey(prefs(context).getString("default_connection_mode", DefaultConnectionMode.WIRELESS.key))
+    fun saveDefaultConnectionMode(context: Context, mode: DefaultConnectionMode) {
+        prefs(context).edit().putString("default_connection_mode", mode.key).apply()
     }
-    fun autoConnectWireless(@Suppress("UNUSED_PARAMETER") context: Context) = false
+    fun autoConnectWireless(context: Context): Boolean =
+        autoConnect(context) && defaultConnectionMode(context) == DefaultConnectionMode.WIRELESS
     fun autoConnect(context: Context) = prefs(context).getBoolean("auto_connect", false)
     fun saveAutoConnect(context: Context, value: Boolean) {
         prefs(context).edit().putBoolean("auto_connect", value).apply()
     }
-    fun connectOnPhoneBluetooth(@Suppress("UNUSED_PARAMETER") context: Context) = false
-    fun saveConnectOnPhoneBluetooth(context: Context, @Suppress("UNUSED_PARAMETER") value: Boolean) {
-        prefs(context).edit().putBoolean("connect_on_phone_bluetooth", false).apply()
+    fun connectOnPhoneBluetooth(context: Context) = prefs(context).getBoolean("connect_on_phone_bluetooth", true)
+    fun saveConnectOnPhoneBluetooth(context: Context, value: Boolean) {
+        prefs(context).edit().putBoolean("connect_on_phone_bluetooth", value).apply()
     }
     /** Ask which iPhone to connect when several are paired. Off by default. */
     fun askWhichIphone(context: Context) = prefs(context).getBoolean("ask_which_iphone", false)

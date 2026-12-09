@@ -25,9 +25,6 @@ class Iap2Session private constructor(
 ) : AutoCloseable {
     val isClosed: Boolean get() = channel.isClosed
 
-    /** Defers Now Playing artwork until AirPlay is up on wired USB. */
-    fun setArtworkEnabled(enabled: Boolean) = channel.setArtworkEnabled(enabled)
-
     fun awaitReady(timeoutMillis: Long): Boolean {
         val ready = channel.awaitReady(timeoutMillis)
         emitTrace("IAP2 READY [$traceContext] ready=$ready")
@@ -126,6 +123,22 @@ class Iap2Session private constructor(
             onArtwork: (Iap2ArtworkTransfer) -> Unit = {},
         ): Iap2Session =
             Iap2Session(Iap2CsmChannel.open(underlying, onArtwork), traceContext, onTrace)
+
+        fun openWireless(
+            underlying: BlockingDuplexByteStream,
+            traceContext: String = "wireless",
+            onTrace: (String) -> Unit = {},
+            onArtwork: (Iap2ArtworkTransfer) -> Unit = {},
+        ): Iap2Session =
+            Iap2Session(Iap2CsmChannel.openWireless(underlying, onArtwork), traceContext, onTrace)
+
+        fun openTunnel(
+            underlying: BlockingDuplexByteStream,
+            traceContext: String = "wireless-tunnel",
+            onTrace: (String) -> Unit = {},
+            onArtwork: (Iap2ArtworkTransfer) -> Unit = {},
+        ): Iap2Session =
+            Iap2Session(Iap2CsmChannel.openTunnel(underlying, onArtwork), traceContext, onTrace)
 
         fun wrap(
             channel: Iap2CsmChannel,

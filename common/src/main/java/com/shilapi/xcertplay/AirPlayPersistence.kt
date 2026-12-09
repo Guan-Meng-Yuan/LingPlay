@@ -428,12 +428,16 @@ object AirPlayPersistence {
             .apply()
     }
 
-    fun loadWirelessHotspotMode(@Suppress("UNUSED_PARAMETER") context: Context): WirelessHotspotMode =
-        WirelessHotspotMode.MANUAL
+    fun loadWirelessHotspotMode(context: Context): WirelessHotspotMode {
+        val stored = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+            .getString(KEY_WIRELESS_HOTSPOT_MODE, null)
+        return WirelessHotspotMode.entries.firstOrNull { it.name == stored }
+            ?: WirelessHotspotMode.WIFI_P2P
+    }
 
-    fun saveWirelessHotspotMode(context: Context, @Suppress("UNUSED_PARAMETER") mode: WirelessHotspotMode) {
+    fun saveWirelessHotspotMode(context: Context, mode: WirelessHotspotMode) {
         context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit()
-            .putString(KEY_WIRELESS_HOTSPOT_MODE, WirelessHotspotMode.MANUAL.name)
+            .putString(KEY_WIRELESS_HOTSPOT_MODE, mode.name)
             .apply()
     }
 

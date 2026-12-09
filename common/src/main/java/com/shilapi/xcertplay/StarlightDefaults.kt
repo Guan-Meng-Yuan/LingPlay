@@ -34,9 +34,10 @@ internal object StarlightDefaults {
             if (!airplay.contains("carplay_same_task")) {
                 AirPlayPersistence.saveCarPlaySameTask(app, true)
             }
-            AirPlayPersistence.saveWirelessEnabled(app, false)
-            DiPlayPreferences.saveDefaultConnectionMode(app, DefaultConnectionMode.USB)
-            DiPlayPreferences.saveConnectOnPhoneBluetooth(app, false)
+            AirPlayPersistence.saveWirelessEnabled(app, true)
+            AirPlayPersistence.saveWirelessHotspotMode(app, com.shilapi.xcertplay.orchestration.WirelessHotspotMode.WIFI_P2P)
+            DiPlayPreferences.saveDefaultConnectionMode(app, DefaultConnectionMode.WIRELESS)
+            DiPlayPreferences.saveConnectOnPhoneBluetooth(app, true)
             if (!DiPlayPreferences.autoConnect(app) &&
                 !app.getSharedPreferences("diplay", Context.MODE_PRIVATE).contains("auto_connect")) {
                 DiPlayPreferences.saveAutoConnect(app, true)

@@ -31,12 +31,6 @@ class Iap2LinkChannel private constructor(
     private var controlBytes = 0
     private val fileTransfers = Iap2FileTransferReceiver()
 
-    /** See [Iap2FileTransferReceiver.enabled]. */
-    fun setArtworkEnabled(enabled: Boolean) {
-        fileTransfers.enabled = enabled
-        if (!enabled) fileTransfers.clear()
-    }
-
     private var ready = false
     private var peerMaxControlPayloadBytes: Int? = null
     private var closing = false
@@ -370,8 +364,35 @@ class Iap2LinkChannel private constructor(
             controlSessionVersion = 2,
             zeroAcknowledgements = true,
         )
+        private val WIRELESS_LINK_CONFIG = Iap2LinkConfig(
+            maxOutgoing = 4,
+            controlSessionVersion = 2,
+        )
+
         /** Opens and immediately starts a wired iAP2 link, taking ownership of the supplied stream. */
         fun open(
+            underlying: BlockingDuplexByteStream,
+            onArtwork: (Iap2ArtworkTransfer) -> Unit = {},
+        ): Iap2LinkChannel =
+            Iap2LinkChannel(underlying, WIRED_LINK_CONFIG, initiateNegotiation = true, onArtwork)
+                .also { it.worker.start() }
+
+        /**
+         * Opens a wireless RFCOMM link. LIVI sends the iAP2 marker but lets the phone initiate
+         * synchronization, and keeps acknowledgements enabled for Bluetooth.
+         */
+        fun openWireless(
+            underlying: BlockingDuplexByteStream,
+            onArtwork: (Iap2ArtworkTransfer) -> Unit = {},
+        ): Iap2LinkChannel =
+            Iap2LinkChannel(underlying, WIRELESS_LINK_CONFIG, initiateNegotiation = false, onArtwork)
+                .also { it.worker.start() }
+
+        /**
+         * Opens the iAP2 link carried by an AirPlay type-130 tunnel. The accessory initiates
+         * synchronization and zero-acknowledgement mode matches the Wi-Fi transport.
+         */
+        fun openTunnel(
             underlying: BlockingDuplexByteStream,
             onArtwork: (Iap2ArtworkTransfer) -> Unit = {},
         ): Iap2LinkChannel =

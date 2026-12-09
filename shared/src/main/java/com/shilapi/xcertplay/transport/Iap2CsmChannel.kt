@@ -32,9 +32,6 @@ class Iap2CsmChannel private constructor(
             closed || terminalFailure != null
         }
 
-    /** See [Iap2LinkChannel.setArtworkEnabled]. */
-    fun setArtworkEnabled(enabled: Boolean) = link.setArtworkEnabled(enabled)
-
     /** Waits for the underlying link to negotiate a writable session 10. */
     fun awaitReady(timeoutMillis: Long): Boolean {
         requireTimeout(timeoutMillis)
@@ -232,5 +229,18 @@ class Iap2CsmChannel private constructor(
         ): Iap2CsmChannel =
             Iap2CsmChannel(Iap2LinkChannel.open(underlying, onArtwork))
 
+        /** Opens the owned iAP2 link over an owned wireless RFCOMM stream. */
+        fun openWireless(
+            underlying: BlockingDuplexByteStream,
+            onArtwork: (Iap2ArtworkTransfer) -> Unit = {},
+        ): Iap2CsmChannel =
+            Iap2CsmChannel(Iap2LinkChannel.openWireless(underlying, onArtwork))
+
+        /** Opens the owned iAP2 link over an AirPlay type-130 tunnel. */
+        fun openTunnel(
+            underlying: BlockingDuplexByteStream,
+            onArtwork: (Iap2ArtworkTransfer) -> Unit = {},
+        ): Iap2CsmChannel =
+            Iap2CsmChannel(Iap2LinkChannel.openTunnel(underlying, onArtwork))
     }
 }

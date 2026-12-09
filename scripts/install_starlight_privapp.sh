@@ -106,7 +106,7 @@ if [ ! -f "$PREFS" ]; then
   printf "%s\n" "<?xml version='1.0' encoding='utf-8' standalone='yes' ?>" "<map>" "</map>" > "$PREFS"
 fi
 # Remove keys we are about to set, then append before </map>.
-sed -i '/name="car_brand_badge"/d;/name="oem_label"/d;/name="declare_automatic_appearance"/d;/name="carplay_night_mode"/d;/name="app_appearance"/d;/name="auto_start_on_boot"/d;/name="usb_charging_current"/d;/name="wireless_enabled"/d;/name="navigation_audio_channel"/d;/name="carplay_same_task"/d;/name="call_echo_cancellation"/d;/name="speech_without_8_16_khz"/d;/name="call_voice_filter"/d;/name="location_reporting_enabled"/d' "$PREFS"
+sed -i '/name="car_brand_badge"/d;/name="oem_label"/d;/name="declare_automatic_appearance"/d;/name="carplay_night_mode"/d;/name="app_appearance"/d;/name="auto_start_on_boot"/d;/name="usb_charging_current"/d;/name="wireless_enabled"/d;/name="wireless_hotspot_mode"/d;/name="navigation_audio_channel"/d;/name="carplay_same_task"/d;/name="call_echo_cancellation"/d;/name="speech_without_8_16_khz"/d;/name="call_voice_filter"/d;/name="location_reporting_enabled"/d' "$PREFS"
 sed -i 's#</map>#    <string name="car_brand_badge">wuling</string>\
     <string name="oem_label">五菱</string>\
     <boolean name="declare_automatic_appearance" value="false" />\
@@ -114,7 +114,8 @@ sed -i 's#</map>#    <string name="car_brand_badge">wuling</string>\
     <string name="app_appearance">auto</string>\
     <boolean name="auto_start_on_boot" value="true" />\
     <string name="usb_charging_current">low</string>\
-    <boolean name="wireless_enabled" value="false" />\
+    <boolean name="wireless_enabled" value="true" />\
+    <string name="wireless_hotspot_mode">WIFI_P2P</string>\
     <int name="navigation_audio_channel" value="11" />\
     <boolean name="carplay_same_task" value="true" />\
     <boolean name="call_echo_cancellation" value="true" />\

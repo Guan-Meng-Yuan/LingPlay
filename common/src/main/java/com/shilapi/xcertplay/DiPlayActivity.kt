@@ -1290,6 +1290,27 @@ class DiPlayActivity : ComponentActivity(), AppAppearanceOwner {
         if (Build.DEVICE == "spm8666p2_64_car") {
             toggle(
                 this,
+                "无线 CarPlay (5 GHz)",
+                "未插线时通过蓝牙 + 5 GHz Wi-Fi Direct 自动连接，插线自动优先有线",
+                AirPlayPersistence.loadWirelessEnabled(this@DiPlayActivity),
+            ) { enabled ->
+                AirPlayPersistence.saveWirelessEnabled(this@DiPlayActivity, enabled)
+                AirPlayPersistence.saveWirelessHotspotMode(
+                    this@DiPlayActivity,
+                    com.shilapi.xcertplay.orchestration.WirelessHotspotMode.WIFI_P2P,
+                )
+                DiPlayPreferences.saveDefaultConnectionMode(
+                    this@DiPlayActivity,
+                    if (enabled) DefaultConnectionMode.WIRELESS else DefaultConnectionMode.USB,
+                )
+                DiPlayPreferences.saveConnectOnPhoneBluetooth(this@DiPlayActivity, enabled)
+                markReconnectNeeded()
+            }
+            addView(button("无线 iPhone · ${DiPlayPreferences.phoneName(this@DiPlayActivity)}", false) {
+                chooseStarlightBluetoothPhone()
+            }, settingsButtonLayout())
+            toggle(
+                this,
                 "无线 ADB (5557)",
                 "免工程模式密码，一键开启/关闭无线调试端口 5557",
                 HeadUnitAdbOnBoot.isWifiAdbOn(),
@@ -2564,6 +2585,31 @@ class DiPlayActivity : ComponentActivity(), AppAppearanceOwner {
         } catch (_: ActivityNotFoundException) {
             toast(getString(R.string.settings_open_engineering_mode_missing))
         }
+    }
+
+    @android.annotation.SuppressLint("MissingPermission")
+    private fun chooseStarlightBluetoothPhone() {
+        val adapter = getSystemService(BluetoothManager::class.java)?.adapter
+        val devices = runCatching { adapter?.bondedDevices?.toList().orEmpty() }.getOrDefault(emptyList())
+        if (devices.isEmpty()) {
+            toast("请先在车机蓝牙中配对你的 iPhone（F510C-484220）")
+            return
+        }
+        val labels = devices.map { d ->
+            val name = runCatching { d.name }.getOrNull().takeUnless { it.isNullOrBlank() } ?: d.address
+            "$name (${d.address})"
+        }.toTypedArray()
+        AlertDialog.Builder(this)
+            .setTitle("选择无线 CarPlay iPhone")
+            .setItems(labels) { _, which ->
+                val chosen = devices[which]
+                val name = runCatching { chosen.name }.getOrNull().takeUnless { it.isNullOrBlank() } ?: chosen.address
+                DiPlayPreferences.savePhone(this, chosen.address, name)
+                toast("已选择 $name")
+                render()
+            }
+            .setNegativeButton(android.R.string.cancel, null)
+            .show()
     }
 
     private fun mediaChannelControl(parent: LinearLayout) {
