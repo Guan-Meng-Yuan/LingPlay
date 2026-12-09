@@ -69,7 +69,17 @@ DIPLAY_AUTH_ASSETS_DIR=/Users/guanmengyuan/.diplay-runtime-assets \
 
 # 2. 推送为系统特权应用（将 <车机IP> 替换为上方查到的实际 IP，例如 172.20.10.3）
 ./scripts/install_starlight_privapp.sh <车机IP>:5557
+
+# 3.（可选，车机恢复出厂设置后）一键禁用抢占音视频/语音/导航焦点的 18 个冗余原厂软件
+./scripts/starlight_debloat.sh <车机IP>:5557
+# 如需全部恢复启用：./scripts/starlight_debloat.sh <车机IP>:5557 --restore
 ```
+
+### 车机恢复出厂设置后一键还原
+
+如果车机恢复了出厂设置，只要连上热点并按上方步骤重新开启无线 ADB（5557 端口），依次执行：
+1. `./scripts/starlight_debloat.sh <车机IP>:5557`：禁用实测安全的 18 个原厂语音/音乐/导航/视频冗余包（绝不动工程模式、系统设置、桌面、空调、360 全景与蓝牙协议栈）。
+2. `./scripts/install_starlight_privapp.sh <车机IP>:5557`：自动完成 LingPlay 特权安装、权限白名单、`IUsbManager` 隐藏 API 解锁、桌面固定、免弹窗 VPN、GPS 权限与全部默认配置恢复。
 
 更多星光硬件实测记录见 [docs/STARLIGHT.md](docs/STARLIGHT.md)。
 
