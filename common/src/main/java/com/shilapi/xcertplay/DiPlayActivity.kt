@@ -120,7 +120,6 @@ class DiPlayActivity : ComponentActivity() {
 
         val active = CarPlayBackgroundSession.active
         val running = CarPlayBackgroundSession.hasSession()
-        val wireless = AirPlayPersistence.loadWirelessEnabled(this)
 
         // Top header bar
         val header = row().apply {
@@ -137,7 +136,6 @@ class DiPlayActivity : ComponentActivity() {
             setupError != null -> "初始化异常：$setupError"
             active -> "CarPlay 已连接"
             running -> "正在连接 iPhone…"
-            wireless -> "5 GHz 无线就绪 · 插线自动优先有线"
             else -> "有线 USB 就绪 · 支持任意 iPhone 即插即用"
         }
         titleCol.addView(text(subtitle, 14, if (setupError != null) DANGER else MUTED))
@@ -164,9 +162,6 @@ class DiPlayActivity : ComponentActivity() {
                 render()
             }, buttonLp())
         }
-        actionCard.addView(button("无线 iPhone · ${DiPlayPreferences.phoneName(this)}", primary = false) {
-            chooseBluetoothPhone()
-        }, buttonLp())
         actionCard.addView(button("日夜模式 · ${nightModeLabel()}", primary = false) {
             chooseNightMode()
         }, buttonLp())
@@ -198,21 +193,6 @@ class DiPlayActivity : ComponentActivity() {
         // Right: Essential Starlight switches
         val switchCard = card()
         switchCard.addView(text("星光核心设置", 18, TEXT, bold = true).apply { setPadding(0, 0, 0, dp(10)) })
-        toggleRow(
-            switchCard,
-            "无线 CarPlay (5 GHz)",
-            "未插线时蓝牙自动握手 + 5 GHz 直连；插线自动优先有线",
-            wireless,
-        ) { enabled ->
-            AirPlayPersistence.saveWirelessEnabled(this, enabled)
-            AirPlayPersistence.saveWirelessHotspotMode(this, WirelessHotspotMode.WIFI_P2P)
-            DiPlayPreferences.saveDefaultConnectionMode(
-                this,
-                if (enabled) DefaultConnectionMode.WIRELESS else DefaultConnectionMode.USB,
-            )
-            DiPlayPreferences.saveConnectOnPhoneBluetooth(this, enabled)
-            render()
-        }
         toggleRow(
             switchCard,
             "启动时自动连接",

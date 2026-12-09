@@ -217,25 +217,10 @@ open class CarPlayHostActivity : ComponentActivity() {
         label = "DiPlay",
         hostName = "diplay-" + DiPlayBootstrap.deviceId(airPlayIdentity).replace(":", "").lowercase(),
         hostMac = DiPlayBootstrap.deviceId(airPlayIdentity).split(":").map { it.toInt(16).toByte() }.toByteArray(),
-        transport = if (shouldUseWirelessTransport()) CarPlayTransport.WIRELESS else CarPlayTransport.WIRED,
-        wirelessHotspotMode = AirPlayPersistence.loadWirelessHotspotMode(this),
-        wirelessBluetoothDeviceAddress = DiPlayPreferences.phoneAddress(this),
+        transport = CarPlayTransport.WIRED,
         locationReportingEnabled = locationReportingEnabled,
         availableCurrentMilliAmps = AirPlayPersistence.loadUsbChargingCurrent(this).milliAmps,
     )
-
-    private fun hasAttachedIphoneUsb(): Boolean {
-        val usb = getSystemService(UsbManager::class.java) ?: return false
-        return runCatching {
-            usb.deviceList.values.any { it.vendorId == IphoneUsbMatcher.APPLE_VENDOR_ID }
-        }.getOrDefault(false)
-    }
-
-    /** Wired USB wins whenever an iPhone is plugged in; otherwise use 5 GHz wireless when enabled. */
-    private fun shouldUseWirelessTransport(): Boolean {
-        if (hasAttachedIphoneUsb()) return false
-        return AirPlayPersistence.loadWirelessEnabled(this)
-    }
 
     private val vpnConsent =
         registerForActivityResult(ActivityResultContracts.StartActivityForResult()) { result ->
@@ -965,12 +950,6 @@ open class CarPlayHostActivity : ComponentActivity() {
     private fun requestStartupPrerequisites() {
         if (locationReportingEnabled && !locationPermissionAvailable) {
             requestLocationPermission()
-            return
-        }
-        if (shouldUseWirelessTransport()) {
-            vpnReady = true
-            showConnectionHelp(null)
-            maybeStartCarPlay()
             return
         }
         if (!requestWiredPermissions()) {

@@ -34,10 +34,6 @@ internal object StarlightDefaults {
             if (!airplay.contains("carplay_same_task")) {
                 AirPlayPersistence.saveCarPlaySameTask(app, true)
             }
-            AirPlayPersistence.saveWirelessEnabled(app, true)
-            AirPlayPersistence.saveWirelessHotspotMode(app, com.shilapi.xcertplay.orchestration.WirelessHotspotMode.WIFI_P2P)
-            DiPlayPreferences.saveDefaultConnectionMode(app, DefaultConnectionMode.WIRELESS)
-            DiPlayPreferences.saveConnectOnPhoneBluetooth(app, true)
             if (!DiPlayPreferences.autoConnect(app) &&
                 !app.getSharedPreferences("diplay", Context.MODE_PRIVATE).contains("auto_connect")) {
                 DiPlayPreferences.saveAutoConnect(app, true)
@@ -45,6 +41,10 @@ internal object StarlightDefaults {
 
             seed.edit().putBoolean(KEY_SEEDED, true).apply()
         }
+        // Starlight is wired-only: always keep wireless and Bluetooth auto-connect disabled.
+        AirPlayPersistence.saveWirelessEnabled(app, false)
+        DiPlayPreferences.saveDefaultConnectionMode(app, DefaultConnectionMode.USB)
+        DiPlayPreferences.saveConnectOnPhoneBluetooth(app, false)
         // Separately from v1 seed: channel 0 left guidance on usage routing and the wheel on MUSIC.
         ensureNavigationAudioChannel(app)
         ensureSameTaskCarPlay(app)
