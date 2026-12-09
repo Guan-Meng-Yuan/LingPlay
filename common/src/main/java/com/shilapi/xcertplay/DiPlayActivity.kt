@@ -38,9 +38,19 @@ import kotlin.math.roundToInt
  * and head-unit GPS forwarding.
  */
 class DiPlayActivity : ComponentActivity() {
+    private var scrollView: ScrollView? = null
     private var rootLayout: LinearLayout? = null
     private var autoConnectTriggered = false
     private var setupError: String? = null
+    private var removeHeadlightListener: (() -> Unit)? = null
+    private var nightTheme = true
+
+    private val bgColor get() = if (nightTheme) BG_DARK else BG_LIGHT
+    private val cardBgColor get() = if (nightTheme) CARD_BG_DARK else CARD_BG_LIGHT
+    private val buttonBgColor get() = if (nightTheme) BUTTON_BG_DARK else BUTTON_BG_LIGHT
+    private val textColor get() = if (nightTheme) TEXT_DARK else TEXT_LIGHT
+    private val mutedColor get() = if (nightTheme) MUTED_DARK else MUTED_LIGHT
+    private val rippleColor get() = if (nightTheme) RIPPLE_DARK else RIPPLE_LIGHT
 
     private val permissionLauncher = registerForActivityResult(
         ActivityResultContracts.RequestMultiplePermissions(),
@@ -58,18 +68,45 @@ class DiPlayActivity : ComponentActivity() {
 
         val scroll = ScrollView(this).apply {
             isFillViewport = true
-            setBackgroundColor(BG)
         }
         val root = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
             setPadding(dp(28), dp(22), dp(28), dp(28))
         }
         scroll.addView(root, LinearLayout.LayoutParams(-1, -2))
+        scrollView = scroll
         rootLayout = root
         setContentView(scroll)
 
+        removeHeadlightListener = StarlightHeadlights.listen {
+            runOnUiThread {
+                if (!isFinishing && !isDestroyed) render()
+            }
+        }
         render()
         maybeAutoConnect()
+    }
+
+    override fun onDestroy() {
+        removeHeadlightListener?.invoke()
+        removeHeadlightListener = null
+        super.onDestroy()
+    }
+
+    override fun onConfigurationChanged(newConfig: android.content.res.Configuration) {
+        super.onConfigurationChanged(newConfig)
+        render()
+    }
+
+    private fun resolveNightTheme(): Boolean {
+        val systemNight = (resources.configuration.uiMode and android.content.res.Configuration.UI_MODE_NIGHT_MASK) ==
+            android.content.res.Configuration.UI_MODE_NIGHT_YES
+        return when (AirPlayPersistence.loadCarPlayNightMode(this)) {
+            CarPlayNightMode.HEADLIGHTS -> StarlightHeadlights.current(this) ?: systemNight
+            CarPlayNightMode.NIGHT -> true
+            CarPlayNightMode.DAY -> false
+            else -> systemNight
+        }
     }
 
     override fun onResume() {
@@ -126,6 +163,8 @@ class DiPlayActivity : ComponentActivity() {
 
     private fun render() {
         val root = rootLayout ?: return
+        nightTheme = resolveNightTheme()
+        scrollView?.setBackgroundColor(bgColor)
         root.removeAllViews()
 
         val active = CarPlayBackgroundSession.active
@@ -141,14 +180,14 @@ class DiPlayActivity : ComponentActivity() {
             scaleType = ImageView.ScaleType.FIT_CENTER
         }, LinearLayout.LayoutParams(dp(42), dp(42)).apply { marginEnd = dp(14) })
         val titleCol = col()
-        titleCol.addView(text("LingPlay · 五菱星光", 24, TEXT, bold = true))
+        titleCol.addView(text("LingPlay · 五菱星光", 24, textColor, bold = true))
         val subtitle = when {
             setupError != null -> "初始化异常：$setupError"
             active -> "CarPlay 已连接"
             running -> "正在连接 iPhone…"
             else -> "有线 USB 就绪 · 支持任意 iPhone 即插即用"
         }
-        titleCol.addView(text(subtitle, 14, if (setupError != null) DANGER else MUTED))
+        titleCol.addView(text(subtitle, 14, if (setupError != null) DANGER else mutedColor))
         header.addView(titleCol, LinearLayout.LayoutParams(0, -2, 1f))
         root.addView(header)
 
@@ -159,7 +198,7 @@ class DiPlayActivity : ComponentActivity() {
 
         // Left: Connection & Actions card
         val actionCard = card()
-        actionCard.addView(text("连接控制", 18, TEXT, bold = true).apply { setPadding(0, 0, 0, dp(12)) })
+        actionCard.addView(text("连接控制", 18, textColor, bold = true).apply { setPadding(0, 0, 0, dp(12)) })
         val primaryLabel = when {
             active -> "返回 CarPlay"
             running -> "查看连接进度"
@@ -179,7 +218,7 @@ class DiPlayActivity : ComponentActivity() {
 
         // Left bottom: ADB & Engineering tools
         val adbCard = card()
-        adbCard.addView(text("车机调试", 18, TEXT, bold = true).apply { setPadding(0, 0, 0, dp(10)) })
+        adbCard.addView(text("车机调试", 18, textColor, bold = true).apply { setPadding(0, 0, 0, dp(10)) })
         val todayPwd = HeadUnitAdbOnBoot.todayEngModePassword()
         toggleRow(
             adbCard,
@@ -202,7 +241,7 @@ class DiPlayActivity : ComponentActivity() {
 
         // Right: Essential Starlight switches
         val switchCard = card()
-        switchCard.addView(text("星光核心设置", 18, TEXT, bold = true).apply { setPadding(0, 0, 0, dp(10)) })
+        switchCard.addView(text("星光核心设置", 18, textColor, bold = true).apply { setPadding(0, 0, 0, dp(10)) })
         toggleRow(
             switchCard,
             "启动时自动连接",
@@ -333,8 +372,8 @@ class DiPlayActivity : ComponentActivity() {
             setPadding(0, dp(10), 0, dp(10))
         }
         val labels = col()
-        labels.addView(text(title, 16, TEXT, bold = true))
-        labels.addView(text(subtitle, 13, MUTED).apply { setPadding(0, dp(2), 0, 0) })
+        labels.addView(text(title, 16, textColor, bold = true))
+        labels.addView(text(subtitle, 13, mutedColor).apply { setPadding(0, dp(2), 0, 0) })
         val sw = Switch(this).apply {
             isChecked = checked
             setOnCheckedChangeListener { _, isChecked -> onChanged(isChecked) }
@@ -348,15 +387,15 @@ class DiPlayActivity : ComponentActivity() {
     private fun button(label: String, primary: Boolean, onClick: () -> Unit): TextView = TextView(this).apply {
         text = label
         textSize = 16f
-        setTextColor(if (primary) Color.WHITE else TEXT)
+        setTextColor(if (primary) Color.WHITE else textColor)
         typeface = Typeface.create(Typeface.DEFAULT, Typeface.BOLD)
         gravity = Gravity.CENTER
         setPadding(dp(18), dp(14), dp(18), dp(14))
         val bg = GradientDrawable().apply {
             cornerRadius = dp(12).toFloat()
-            setColor(if (primary) ACCENT else BUTTON_BG)
+            setColor(if (primary) ACCENT else buttonBgColor)
         }
-        background = RippleDrawable(ColorStateList.valueOf(RIPPLE), bg, null)
+        background = RippleDrawable(ColorStateList.valueOf(rippleColor), bg, null)
         setOnClickListener { onClick() }
     }
 
@@ -365,7 +404,7 @@ class DiPlayActivity : ComponentActivity() {
         setPadding(dp(20), dp(18), dp(20), dp(18))
         background = GradientDrawable().apply {
             cornerRadius = dp(16).toFloat()
-            setColor(CARD_BG)
+            setColor(cardBgColor)
         }
     }
 
@@ -384,13 +423,21 @@ class DiPlayActivity : ComponentActivity() {
     private fun toast(msg: String) = Toast.makeText(this, msg, Toast.LENGTH_SHORT).show()
 
     private companion object {
-        const val BG = 0xFF101318.toInt()
-        const val CARD_BG = 0xFF1A2029.toInt()
-        const val BUTTON_BG = 0xFF262F3D.toInt()
+        const val BG_DARK = 0xFF101318.toInt()
+        const val CARD_BG_DARK = 0xFF1A2029.toInt()
+        const val BUTTON_BG_DARK = 0xFF262F3D.toInt()
+        const val TEXT_DARK = 0xFFF3F6FA.toInt()
+        const val MUTED_DARK = 0xFF9AA5B4.toInt()
+        const val RIPPLE_DARK = 0x33FFFFFF
+
+        const val BG_LIGHT = 0xFFF2F4F8.toInt()
+        const val CARD_BG_LIGHT = 0xFFFFFFFF.toInt()
+        const val BUTTON_BG_LIGHT = 0xFFE5E9F0.toInt()
+        const val TEXT_LIGHT = 0xFF111827.toInt()
+        const val MUTED_LIGHT = 0xFF5B6472.toInt()
+        const val RIPPLE_LIGHT = 0x22000000
+
         const val ACCENT = 0xFF2B7FFF.toInt()
-        const val TEXT = 0xFFF3F6FA.toInt()
-        const val MUTED = 0xFF9AA5B4.toInt()
         const val DANGER = 0xFFFF6B6B.toInt()
-        const val RIPPLE = 0x33FFFFFF
     }
 }

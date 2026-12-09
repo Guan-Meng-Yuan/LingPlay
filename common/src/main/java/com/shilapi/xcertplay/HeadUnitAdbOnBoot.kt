@@ -50,19 +50,21 @@ object HeadUnitAdbOnBoot {
         return "F510C$part1$part2"
     }
 
-    /** Jumps directly to SGMWEngMode's AdbActivity via local ADB (bypassing the password prompt). */
+    /** Jumps directly to SGMWEngMode's AdbActivity via local ADB + eng root (bypassing the password prompt). */
     fun openEngModeAdbPage(context: Context): Boolean {
-        val cmd = "am start -n com.desaysv.sgmwengmode/.ui.AdbActivity"
-        if (StarlightRootTools.execRoot(cmd, timeoutMs = 4_000L) != null) return true
+        val rawCmd = "am start -n com.desaysv.sgmwengmode/.ui.AdbActivity"
+        val suCmd = "su -p 'sgmw**HK_305' 0 $rawCmd 2>&1"
+        if (StarlightRootTools.execRoot(rawCmd, timeoutMs = 4_000L)?.contains("Starting:") == true) return true
         return runCatching {
             LocalAdb(AdbKeys.load(context.applicationContext)).use { adb ->
                 if (adb.connect(mayAsk = false) != LocalAdb.Access.READY) return@use false
-                adb.shell(cmd, 5_000) != null
+                val out = adb.shell(suCmd, 5_000).orEmpty()
+                out.contains("Starting:") && !out.contains("Exception") && !out.contains("Error")
             }
         }.getOrDefault(false)
     }
 
-    /** One-tap enable/disable wireless ADB on port 5557 (falls back to LocalAdb when su is shell-only). */
+    /** One-tap enable/disable wireless ADB on port 5557 via local ADB + eng root. */
     fun setWifiAdb(context: Context, enabled: Boolean): Boolean {
         val cmd = if (enabled) {
             "settings put global adb_enabled 1 && " +
@@ -78,7 +80,7 @@ object HeadUnitAdbOnBoot {
         return runCatching {
             LocalAdb(AdbKeys.load(context.applicationContext)).use { adb ->
                 if (adb.connect(mayAsk = false) != LocalAdb.Access.READY) return@use false
-                adb.shell(cmd, 8_000)
+                adb.shell("su -p 'sgmw**HK_305' 0 sh -c \"$cmd\"", 8_000)
                 true
             }
         }.getOrDefault(false)
