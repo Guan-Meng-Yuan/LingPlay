@@ -178,6 +178,20 @@ internal object IphoneUsbAdbGrant {
         return collected.get()
     }
 
+    internal fun execRootShell(command: String, timeoutMs: Long = 5_000L): String? {
+        val marker = "__DIPLAY_ROOT_OK__"
+        val wrapped = "$command && echo $marker"
+        val ordered = listOf(
+            arrayOf("/system/xbin/su", "-p", STARLIGHT_SU_PASSWORD, "0", "sh", "-c", wrapped),
+            arrayOf("/system/bin/su", "-p", STARLIGHT_SU_PASSWORD, "0", "sh", "-c", wrapped),
+        ) + rootShellCandidates(wrapped)
+        for (argv in ordered) {
+            val out = runCatching { execCapture(argv, timeoutMs) }.getOrNull() ?: continue
+            if (out.contains(marker)) return out.replace(marker, "").trim()
+        }
+        return null
+    }
+
     internal fun parse(output: String?): Result {
         val fields = output?.trim()?.lineSequence()?.lastOrNull()?.split('|') ?: return Result(Code.ERROR)
         if (fields.size != 4 || fields[0] != HEADER) return Result(Code.ERROR)
@@ -439,4 +453,22 @@ object IphoneUsbGrantTool {
 
     internal fun unwrap(error: Throwable): Throwable =
         if (error is InvocationTargetException && error.targetException != null) error.targetException else error
+}
+
+/** Public Starlight helpers for universal iPhone USB auto-grant and one-tap wireless ADB. */
+object StarlightRootTools {
+    fun grantAnyIphoneUsb(context: Context, device: UsbDevice): Boolean {
+        if (device.vendorId != IphoneUsbMatcher.APPLE_VENDOR_ID) return false
+        val app = context.applicationContext
+        val usb = app.getSystemService(UsbManager::class.java)
+        if (usb != null && usb.hasPermission(device)) return true
+        val res = IphoneUsbAdbGrant.grant(app, device)
+        if (usb != null && !usb.hasPermission(device) && res.packageSet > 0) {
+            IphoneUsbAdbGrant.toggleAppleAuthorizedSysfs()
+        }
+        return res.permissionGranted || (usb?.hasPermission(device) == true)
+    }
+
+    fun execRoot(command: String, timeoutMs: Long = 5_000L): String? =
+        IphoneUsbAdbGrant.execRootShell(command, timeoutMs)
 }

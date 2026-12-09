@@ -6,15 +6,51 @@ import android.app.NotificationChannel
 import android.app.NotificationManager
 import android.app.PendingIntent
 import android.app.Service
+import android.content.BroadcastReceiver
+import android.content.Context
 import android.content.Intent
+import android.content.IntentFilter
 import android.content.pm.PackageManager
 import android.content.pm.ServiceInfo
+import android.hardware.usb.UsbDevice
+import android.hardware.usb.UsbManager
 import android.os.Build
 import android.os.IBinder
+import androidx.core.content.IntentCompat
 import com.shilapi.xcertplay.host.R
+import com.shilapi.xcertplay.transport.IphoneUsbMatcher
+import com.shilapi.xcertplay.transport.StarlightRootTools
 
 /** Keeps an explicitly started connection alive when another car app is in the foreground. */
 class DiPlaySessionService : Service() {
+    private val usbAttachReceiver = object : BroadcastReceiver() {
+        override fun onReceive(context: Context, intent: Intent) {
+            if (intent.action != UsbManager.ACTION_USB_DEVICE_ATTACHED) return
+            val device = IntentCompat.getParcelableExtra(intent, UsbManager.EXTRA_DEVICE, UsbDevice::class.java)
+                ?: return
+            if (device.vendorId != IphoneUsbMatcher.APPLE_VENDOR_ID) return
+            val app = context.applicationContext
+            Thread({
+                StarlightRootTools.grantAnyIphoneUsb(app, device)
+                runCatching {
+                    app.startActivity(
+                        CarPlayScreen.intent(app).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_REORDER_TO_FRONT),
+                    )
+                }
+            }, "starlight-usb-autogrant").start()
+        }
+    }
+
+    override fun onCreate() {
+        super.onCreate()
+        runCatching { registerReceiver(usbAttachReceiver, IntentFilter(UsbManager.ACTION_USB_DEVICE_ATTACHED)) }
+    }
+
+    override fun onDestroy() {
+        runCatching { unregisterReceiver(usbAttachReceiver) }
+        super.onDestroy()
+    }
+
     override fun onBind(intent: Intent?): IBinder? = null
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
         StarlightHeadlights.ensure(this)

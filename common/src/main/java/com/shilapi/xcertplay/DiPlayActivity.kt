@@ -1173,17 +1173,25 @@ class DiPlayActivity : ComponentActivity(), AppAppearanceOwner {
         renderedReadiness = null
         refreshReadiness()
         content.addView(readiness, LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = dp(SETTINGS_BLOCK_GAP_DP) })
-        val destinations = listOf(
-            SettingsCategory.CONNECTION to R.string.settings_connection_summary,
-            SettingsCategory.DISPLAY to R.string.settings_display_summary,
-            SettingsCategory.AUDIO to R.string.settings_audio_summary,
-            SettingsCategory.NAVIGATION to R.string.settings_navigation_summary,
-            SettingsCategory.VEHICLE to R.string.settings_vehicle_summary,
-            SettingsCategory.LANGUAGE to R.string.settings_language_summary,
-            SettingsCategory.ABOUT to R.string.about_diplay,
-            SettingsCategory.DIAGNOSTICS to R.string.settings_diagnostics_summary,
-            SettingsCategory.ADVANCED to R.string.settings_advanced_subtitle,
-        )
+        val isStarlight = Build.DEVICE == "spm8666p2_64_car"
+        val destinations = if (isStarlight) {
+            listOf(
+                SettingsCategory.CONNECTION to R.string.settings_connection_summary,
+                SettingsCategory.DIAGNOSTICS to R.string.settings_diagnostics_summary,
+            )
+        } else {
+            listOf(
+                SettingsCategory.CONNECTION to R.string.settings_connection_summary,
+                SettingsCategory.DISPLAY to R.string.settings_display_summary,
+                SettingsCategory.AUDIO to R.string.settings_audio_summary,
+                SettingsCategory.NAVIGATION to R.string.settings_navigation_summary,
+                SettingsCategory.VEHICLE to R.string.settings_vehicle_summary,
+                SettingsCategory.LANGUAGE to R.string.settings_language_summary,
+                SettingsCategory.ABOUT to R.string.about_diplay,
+                SettingsCategory.DIAGNOSTICS to R.string.settings_diagnostics_summary,
+                SettingsCategory.ADVANCED to R.string.settings_advanced_subtitle,
+            )
+        }
         val categoryGap = dp(SETTINGS_BLOCK_GAP_DP)
         val twoColumns = isExpandedSettingsLayout && resources.configuration.let {
             SettingsLayoutPolicy.overviewHasTwoColumns(it.screenWidthDp, it.fontScale)
@@ -1279,6 +1287,27 @@ class DiPlayActivity : ComponentActivity(), AppAppearanceOwner {
         toggle(this, getString(R.string.report_location_to_iphone),
             "${getString(R.string.location_reporting_reconnects)} ${getString(R.string.sends_precise_android_location_as_carplay_gps_data_when_th)}",
             AirPlayPersistence.loadLocationReportingEnabled(this@DiPlayActivity), save = ::onLocationReportingChanged)
+        if (Build.DEVICE == "spm8666p2_64_car") {
+            toggle(
+                this,
+                "无线 ADB (5557)",
+                "免工程模式密码，一键开启/关闭无线调试端口 5557",
+                HeadUnitAdbOnBoot.isWifiAdbOn(),
+            ) { enabled ->
+                HeadUnitAdbOnBoot.save(this@DiPlayActivity, enabled)
+                Thread({
+                    val ok = HeadUnitAdbOnBoot.setWifiAdb(enabled)
+                    runOnUiThread {
+                        if (isFinishing || isDestroyed) return@runOnUiThread
+                        toast(if (ok) (if (enabled) "无线 ADB 5557 已开启" else "无线 ADB 已关闭") else "无线 ADB 切换失败")
+                        render()
+                    }
+                }, "starlight-wifi-adb-toggle").start()
+            }
+            addView(button(getString(R.string.settings_open_engineering_mode), false) {
+                openEngineeringMode()
+            }, settingsButtonLayout())
+        }
         Unit
     }
 

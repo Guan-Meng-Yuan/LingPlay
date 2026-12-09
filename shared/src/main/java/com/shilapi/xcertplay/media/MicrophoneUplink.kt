@@ -246,6 +246,17 @@ internal class MicrophoneUplink(
     private fun createRecorder(source: Int): MicrophoneRecorder? {
         val rate = captureRate
         val factor = if (rate == config.sampleRate) 1 else config.sampleRate / rate
+        if (StarlightCarAudio.isStarlight() &&
+            config.audioType == TELEPHONY &&
+            source == MediaRecorder.AudioSource.VOICE_COMMUNICATION &&
+            recorderFactory === PlatformMicrophoneRecorders
+        ) {
+            val aaudio = StarlightNativeAudio.openCapture(rate, config.channels)
+            if (aaudio != null) {
+                Log.i(TAG, "Microphone: using C++ AAudio low-latency capture rate=$rate ch=${config.channels}")
+                return if (factor == 1) aaudio else UpsamplingRecorder(aaudio, factor, config.channels)
+            }
+        }
         val recorder = try {
             recorderFactory.create(source, rate, channelMask, if (factor == 1) bufferSize else lowRateBufferSize(rate, factor))
         } catch (error: Exception) {

@@ -20,3 +20,10 @@ LOCAL_C_INCLUDES := $(LOCAL_PATH)/speexdsp $(LOCAL_PATH)/speexdsp/include
 LOCAL_CFLAGS := -O2 -DFLOATING_POINT -DUSE_KISS_FFT -DEXPORT= -Wno-unused-parameter
 LOCAL_LDLIBS := -lm
 include $(BUILD_SHARED_LIBRARY)
+
+include $(CLEAR_VARS)
+LOCAL_MODULE := starlight_audio
+LOCAL_SRC_FILES := starlight_aaudio_capture.cpp
+LOCAL_CPPFLAGS := -O2 -std=c++17 -Wall -Wextra
+LOCAL_LDLIBS := -laaudio -llog -lm
+include $(BUILD_SHARED_LIBRARY)
